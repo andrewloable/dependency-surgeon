@@ -31,6 +31,10 @@ curl -fsSL --retry 3 -o "$zip" \
   "https://storage.googleapis.com/dart-archive/channels/stable/release/$version/sdk/dartsdk-$name-release.zip"
 if command -v sha256sum > /dev/null; then got=$(sha256sum < "$zip"); else got=$(shasum -a 256 < "$zip"); fi
 [ "${got%% *}" = "$sum" ] || { rm -f "$zip"; fail "wrong checksum of the Dart SDK $version for $name"; }
-unzip -q "$zip" -d "$dir"
+# Git Bash has no unzip on every machine; the tar of Windows reads zip files.
+case $name in
+  windows-*) "$(cygpath -u "$SYSTEMROOT")/System32/tar.exe" -xf "$(cygpath -w "$zip")" -C "$(cygpath -w "$dir")" ;;
+  *) unzip -q "$zip" -d "$dir" ;;
+esac
 rm "$zip"
 "$dir/dart-sdk/bin/dart" --version

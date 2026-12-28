@@ -72,7 +72,7 @@ type ScanResult struct {
 func runScan(args []string, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("scan", flag.ContinueOnError)
 	fs.SetOutput(stderr)
-	eco := fs.String("ecosystem", "", "go, npm, nuget or cargo (default: found from the project file)")
+	eco := fs.String("ecosystem", "", "go, npm, nuget, cargo or pub (default: found from the project file)")
 	dir := fs.String("dir", ".", "root folder of the app")
 	packages := fs.String("packages-dir", "", packagesDirHelp)
 	osvDir := fs.String("osv-dir", "", "read advisories from saved files in this folder, not from the network")

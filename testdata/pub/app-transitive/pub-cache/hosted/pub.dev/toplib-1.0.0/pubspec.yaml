@@ -1,0 +1,7 @@
+name: toplib
+description: Made-up package for a test fixture.
+version: 1.0.0
+environment:
+  sdk: ^3.4.0
+dependencies:
+  baselib: ^1.0.0

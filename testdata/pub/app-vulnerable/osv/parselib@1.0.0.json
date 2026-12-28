@@ -1,0 +1,30 @@
+{
+  "vulns": [
+    {
+      "id": "GHSA-0000-0000-0001",
+      "aliases": [],
+      "summary": "parseSize throws a RangeError for empty input",
+      "affected": [
+        {
+          "package": {
+            "name": "parselib",
+            "ecosystem": "Pub"
+          },
+          "ranges": [
+            {
+              "type": "SEMVER",
+              "events": [
+                {
+                  "introduced": "0"
+                },
+                {
+                  "fixed": "1.0.1"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

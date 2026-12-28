@@ -40,6 +40,10 @@ var ecosystems = []*ecosystem{
 		name: "cargo", osvName: "crates.io", manifest: "thirdparty/manifest.json", isRoot: hasFile("Cargo.toml"),
 		scan: scanCargo, guard: guardCargo, origin: originCargo, symbols: rustSymbols, unused: unusedRust,
 	},
+	{
+		name: "pub", osvName: "Pub", manifest: "thirdparty/manifest.json", isRoot: hasFile("pubspec.yaml"),
+		scan: scanPub, guard: guardPub, origin: originPub, unused: unusedDart,
+	},
 }
 
 // origin says where a module comes from. Only public modules may be named to a public service.

@@ -1,0 +1,4 @@
+.dart_tool/
+pub-cache/README.md
+pub-cache/_temp/
+pub-cache/active_roots/

@@ -31,7 +31,7 @@ type CheckEntry struct {
 func runCheck(args []string, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("check", flag.ContinueOnError)
 	fs.SetOutput(stderr)
-	eco := fs.String("ecosystem", "", "go, npm, nuget or cargo (default: found from the project file)")
+	eco := fs.String("ecosystem", "", "go, npm, nuget, cargo or pub (default: found from the project file)")
 	manifest := fs.String("manifest", "", "manifest file (default: where the skill puts it in the app)")
 	dir := fs.String("dir", "", "root folder of the app (default: the nearest folder above the manifest with a project file)")
 	packages := fs.String("packages-dir", "", packagesDirHelp)

@@ -66,6 +66,10 @@ jobs:
         run: ./tests/test-setup.ps1
       - name: Build script
         run: bash tests/test-build-helper.sh
+      - name: Dart
+        run: |
+          bash tools/get-dart.sh "$RUNNER_TEMP/dart"
+          echo "$RUNNER_TEMP/dart/dart-sdk/bin" >> "$GITHUB_PATH"
       - name: Fixtures
         run: bash tests/test-fixtures.sh
 

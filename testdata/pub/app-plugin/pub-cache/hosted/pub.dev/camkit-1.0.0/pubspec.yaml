@@ -1,0 +1,11 @@
+name: camkit
+description: Made-up package for a test fixture.
+version: 1.0.0
+environment:
+  sdk: ^3.4.0
+flutter:
+  plugin:
+    platforms:
+      android:
+        package: com.example.camkit
+        pluginClass: CamkitPlugin

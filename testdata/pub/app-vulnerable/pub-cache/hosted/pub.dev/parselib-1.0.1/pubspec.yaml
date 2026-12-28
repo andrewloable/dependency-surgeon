@@ -1,0 +1,5 @@
+name: parselib
+description: Made-up package for a test fixture.
+version: 1.0.1
+environment:
+  sdk: ^3.4.0

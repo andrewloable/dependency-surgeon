@@ -1,0 +1,7 @@
+builders:
+  genkit:
+    import: "package:genkit/builder.dart"
+    builder_factories: ["generate"]
+    build_extensions: {".dart": [".g.dart"]}
+    auto_apply: dependents
+    build_to: source

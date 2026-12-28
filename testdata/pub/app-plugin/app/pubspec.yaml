@@ -1,0 +1,6 @@
+name: app
+publish_to: none
+environment:
+  sdk: ^3.4.0
+dependencies:
+  camkit: 1.0.0

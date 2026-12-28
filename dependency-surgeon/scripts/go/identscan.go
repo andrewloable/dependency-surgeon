@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 )
@@ -136,7 +137,11 @@ func findUnusedNames(l lang, dir, root string, skipDir func(rel string) bool) ([
 			end := lineEnd(files[rel], start)
 			find := func(patterns []declPattern, text string) {
 				for _, p := range patterns {
-					if m := p.re.FindStringSubmatch(text); m != nil && !l.hasKeyword(m[0]) && !l.ignoreNames[m[1]] && !ignored[n] {
+					m := p.re.FindStringSubmatch(text)
+					if m != nil && slices.ContainsFunc(declared, func(u Unused) bool { return u.Line == n && u.Name == m[1] }) {
+						continue // found by an earlier pattern
+					}
+					if m != nil && !l.hasKeyword(m[0]) && !l.ignoreNames[m[1]] && !ignored[n] {
 						declared = append(declared, Unused{m[1], p.kind, rel, n})
 						own[m[1]]++
 					}

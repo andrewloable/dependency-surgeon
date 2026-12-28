@@ -26,7 +26,7 @@ Usage:
   surgeon version
         the version of this program
 
-NAME is go, npm, nuget or cargo. Without --ecosystem it is found from the project file in
+NAME is go, npm, nuget, cargo or pub. Without --ecosystem it is found from the project file in
 the root folder of the app; symbols takes go. --packages-dir is for nuget: the global
 packages folder, when it is not in its usual place.
 

@@ -3,6 +3,20 @@
 All notable changes to this skill. Versions follow [Semantic Versioning](https://semver.org/);
 the current version is in `dependency-surgeon/VERSION`.
 
+## [0.3.0] - 2026-12-29
+
+### Added
+
+- Dart and Flutter support, for projects with a `pubspec.lock`. Flutter plugins and code generators are
+  never cut up without asking. Pub workspaces are not supported. In CI, `pub get` must run before
+  `surgeon check`.
+
+### Changed
+
+- Large libraries (more than 5,000 lines, with the modules that leave with them): the skill tells the
+  developer the size and lets them choose between keeping the library and reimplementing what the app uses.
+  Before, it could reimplement a small part of a very large library without saying how large it is.
+
 ## [0.2.1] - 2026-12-28
 
 ### Fixed

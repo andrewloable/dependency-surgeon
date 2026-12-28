@@ -38,7 +38,7 @@ The fixed version (v1.0.1) of `example.com/parselib` is in `lib-fixed` in `app-v
 ## Other ecosystems
 
 The Go fixtures stay in `testdata/app-*`. Fixtures for other ecosystems live in [`npm/`](npm/README.md),
-[`nuget/`](nuget/README.md) and [`cargo/`](cargo/README.md). Their README files state the conventions.
+[`nuget/`](nuget/README.md), [`cargo/`](cargo/README.md) and [`pub/`](pub/README.md). Their README files state the conventions.
 For all of them:
 
 - Every fixture works without a network.

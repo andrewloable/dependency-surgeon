@@ -5,13 +5,13 @@ library code the app really uses and replaces the dependency with the standard l
 lines of the app's own code, or a pruned copy of that library code, as far as the license and
 the size of the job allow. Every change is checked against the test suite, and all code
 derived from a library is security-checked. It works on Go (since 0.1.0) and on JS/TS, .NET and Rust
-(since 0.2.0).
+(since 0.2.0), and on Dart and Flutter (since 0.3.0).
 
 ## Decisions taken
 
 | Question | Decision |
 |---|---|
-| Ecosystem | Go modules, then JS/TS, .NET and Rust; all four are built (see "More ecosystems") |
+| Ecosystem | Go modules, then JS/TS, .NET and Rust, then Dart and Flutter; all are built (see "More ecosystems") |
 | Aim | Remove as many dependencies as possible; keeping one needs a stated reason |
 | Security | Every piece of code derived from a library is security-checked, every time |
 | Packaging | Skill folder (`SKILL.md` plus `scripts/`) in the open Agent Skills format, placed by an installer (`setup.sh`, `setup.ps1`) |
@@ -19,6 +19,7 @@ derived from a library is security-checked. It works on Go (since 0.1.0) and on 
 | Record | Every run writes `dependency-surgeon-report.md`; a CI guard fails when an unlisted dependency appears |
 | Agents | Any AI coding agent: Claude Code, OpenAI Codex, Gemini CLI and others (see "Agent compatibility") |
 | Division of work | Scripts find the facts; the agent does the cutting |
+| Large libraries | More than 5000 lines, with the modules that leave with them: the developer is told the size and chooses to keep, reimplement or skip |
 | Call sites without tests | Write characterization tests against the original library first |
 
 ## Goal: no code arrives from outside without being read
@@ -149,6 +150,11 @@ The reachable-line count includes transitive modules, because they are removed t
 Starting thresholds, kept as plain values at the top of `SKILL.md` so they can be tuned:
 vendor without asking up to about 1,500 reachable lines; above that, ask, since the limit is
 how much code the developer is willing to read.
+
+**Large library:** more than 5,000 total lines, counted with the modules that leave with it. Unless nothing
+uses it, the skill tells the developer the size, how much of it the app uses, and how much own code would
+replace it, and recommends one option. The developer chooses: keep, reimplement, or skip for now. Without an
+answer it stays, reported as undecided.
 
 ### 5. Coverage of the call sites
 
@@ -297,6 +303,7 @@ tests/
 tools/
   build-helper.sh       builds the helper for six platforms, with SHA256SUMS
   release-notes.sh      refuses a tag that is not the version; prints the release notes
+  get-dart.sh           gets one fixed Dart version for the workflow and checks its checksum
 .github/workflows/
   release.yml           tests and publishes when a version tag is pushed
 dependency-surgeon/     the skill folder: this is what gets installed
@@ -307,7 +314,7 @@ dependency-surgeon/     the skill folder: this is what gets installed
     security-check.md   the step 7 checklist
     go.md               Go commands for each step, and the Go pitfalls: init side
                         effects, build tags, reflect, cgo, linkname, embed
-    js.md, dotnet.md, rust.md        the same for the other ecosystems
+    js.md, dotnet.md, rust.md, dart.md   the same for the other ecosystems
     helper.md           where the agent finds the helper, and how CI gets it
   scripts/
     go/
@@ -326,7 +333,7 @@ testdata/
   app-suspicious/       library whose used function also makes a network call
   app-fixed/            copied slice + manifest; library v1.0.0 and fixed v1.0.1;
                         saved advisories: one on a kept symbol, one on a pruned symbol
-  npm/, nuget/, cargo/  the fixtures of the other ecosystems, each with a README.md
+  npm/, nuget/, cargo/, pub/  the fixtures of the other ecosystems, each with a README.md
 README.md               install and usage
 ```
 
@@ -524,10 +531,10 @@ module that a kept module needs is covered by it.
 `mode` is `vendored` or `reimplemented`. A reimplemented entry has `path` set to the file or
 folder of the replacement and an empty `packages` list.
 
-## More ecosystems: JS/TS, .NET and Rust
+## More ecosystems: JS/TS, .NET, Rust, Dart
 
-JS/TS (npm), .NET (NuGet) and Rust (cargo) were built after Go, in that order, for version 0.2.0. The
-workflow of nine steps, the license table and the security checklist are the same for all. The manifest
+JS/TS (npm), .NET (NuGet) and Rust (cargo) were built after Go, in that order, for version 0.2.0.
+Dart and Flutter (pub) followed in 0.3.0. The workflow of nine steps, the license table and the security checklist are the same for all. The manifest
 has one more field, `origin`. What each ecosystem adds is a reference file, fixtures, and support in the helper.
 
 ### Decisions
@@ -540,37 +547,39 @@ has one more field, `origin`. What each ecosystem adds is a reference file, fixt
   the helper for Linux, macOS and Windows with checksums and build provenance; the installer
   downloads and verifies one on request. Builds are reproducible, so anyone can rebuild and
   compare. Building from source stays possible.
-- **`--ecosystem`.** Every command takes `--ecosystem go|npm|nuget|cargo`. Without it the
+- **`--ecosystem`.** Every command takes `--ecosystem go|npm|nuget|cargo|pub`. Without it the
   helper detects the ecosystem from the project file in `--dir`; when it finds more than one
   it stops and asks for the option.
 - **The helper still uses the Go standard library only**, and still never changes the app.
   Language tools (`cargo`, the compilers, `node`) are run as separate programs where needed,
   as `deadcode` is for Go. The guard needs none of them: it reads the lockfile.
-- **Compiled or not decides how to prune.** Go, Rust and C# fail to build when a needed
+- **The guard for pub also needs `.dart_tool`**, which `pub get` writes: `pubspec.lock` does not say which
+  package needs which. CI runs `pub get` first. When the two files disagree, the helper stops.
+- **Compiled or not decides how to prune.** Go, Rust, C# and Dart fail to build when a needed
   declaration is deleted, so "delete, build, test" is safe. JavaScript does not, so pruning
   there is by whole files along the import graph first, and inside files only with care.
 
 ### Per ecosystem
 
-| | Go | JS/TS | .NET | Rust |
-|---|---|---|---|---|
-| `ecosystem` value | `go` | `npm` | `nuget` | `cargo` |
-| Advisory database name (OSV) | `Go` | `npm` | `NuGet` | `crates.io` |
-| Project file (detection) | `go.mod` | `package.json` | `*.csproj`, `*.sln` or `*.slnx` | `Cargo.toml` |
-| Dependency graph read from | `go list` | `package-lock.json` (version 2 or 3) | `packages.lock.json` | `Cargo.lock` |
-| Source of a dependency is in | the module cache | `node_modules/<name>` | the global packages folder, `<id>/<version>/` | the folder `cargo metadata` names |
-| Third-party means | not the main module | a lockfile entry under `node_modules/` that is not a link into the project | a lock file entry whose type is not `Project` | a `Cargo.lock` package with a `source` line |
-| Never sent to the advisory service | matches `GOPRIVATE` | `resolved` does not start with `https://registry.npmjs.org/` | `.nupkg.metadata` names a source other than `https://api.nuget.org/v3/index.json`, or is missing; with a local folder as source the origin is unknown | `source` is not `registry+https://github.com/rust-lang/crates.io-index` |
-| Test-only dependencies | used only from tests | `dev` entries of the lockfile | none (test projects are projects) | dev-dependencies |
-| Usage found by | `go/parser` | scanning `import`, `export from`, `require`, `import()` | `using` lines matched to the package's namespaces; low confidence, confirmed by a trial build | scanning `use` and `crate_name::` paths |
-| Reachability | functions, from `deadcode` | files, along the package's import graph | none | none |
-| Unused declarations in copied code | `surgeon unused` | `surgeon unused` (identifier counts; text inside strings counts as a use) | `surgeon unused`, then the compiler | compiler `dead_code` warnings when copied as a module; `surgeon unused` when copied as a path crate |
-| Advisories name functions | yes | no | no | yes (`affects.functions`) |
-| Copied code goes to | `internal/thirdparty/` | `src/thirdparty/` when the app has `src/`, else `thirdparty/` | `ThirdParty/` | `src/thirdparty/` as a module, or `thirdparty/<crate>/` as a path crate |
-| Manifest | `internal/thirdparty/manifest.json` | `thirdparty/manifest.json` | `ThirdParty/manifest.json` | `thirdparty/manifest.json` |
-| Tests run with | `go test ./...` | the `test` script, else `node --test` | `dotnet test` | `cargo test` |
-| Reference file | `references/go.md` | `references/js.md` | `references/dotnet.md` | `references/rust.md` |
-| Fixtures | `testdata/app-*` | `testdata/npm/` | `testdata/nuget/` | `testdata/cargo/` |
+| | Go | JS/TS | .NET | Rust | Dart, Flutter |
+|---|---|---|---|---|---|
+| `ecosystem` value | `go` | `npm` | `nuget` | `cargo` | `pub` |
+| Advisory database name (OSV) | `Go` | `npm` | `NuGet` | `crates.io` | `Pub` |
+| Project file (detection) | `go.mod` | `package.json` | `*.csproj`, `*.sln` or `*.slnx` | `Cargo.toml` | `pubspec.yaml` |
+| Dependency graph read from | `go list` | `package-lock.json` (version 2 or 3) | `packages.lock.json` | `Cargo.lock` | `pubspec.lock`, with the edges from `.dart_tool/package_graph.json` |
+| Source of a dependency is in | the module cache | `node_modules/<name>` | the global packages folder, `<id>/<version>/` | the folder `cargo metadata` names | the folder `.dart_tool/package_config.json` names |
+| Third-party means | not the main module | a lockfile entry under `node_modules/` that is not a link into the project | a lock file entry whose type is not `Project` | a `Cargo.lock` package with a `source` line | a lock file entry whose source is `hosted` or `git` |
+| Never sent to the advisory service | matches `GOPRIVATE` | `resolved` does not start with `https://registry.npmjs.org/` | `.nupkg.metadata` names a source other than `https://api.nuget.org/v3/index.json`, or is missing; with a local folder as source the origin is unknown | `source` is not `registry+https://github.com/rust-lang/crates.io-index` | `source` is not `hosted` with the address `https://pub.dev` or `https://pub.dartlang.org` |
+| Test-only dependencies | used only from tests | `dev` entries of the lockfile | none (test projects are projects) | dev-dependencies | packages that only `dev_dependencies` lead to |
+| Usage found by | `go/parser` | scanning `import`, `export from`, `require`, `import()` | `using` lines matched to the package's namespaces; low confidence, confirmed by a trial build | scanning `use` and `crate_name::` paths | scanning `import`, `export` and `part`; also settings files, plugins, fonts, assets and build hooks, which need no import |
+| Reachability | functions, from `deadcode` | files, along the package's import graph | none | none | files, along the package's import graph |
+| Unused declarations in copied code | `surgeon unused` | `surgeon unused` (identifier counts; text inside strings counts as a use) | `surgeon unused`, then the compiler | compiler `dead_code` warnings when copied as a module; `surgeon unused` when copied as a path crate | `surgeon unused`, then `dart analyze` |
+| Advisories name functions | yes | no | no | yes (`affects.functions`) | no |
+| Copied code goes to | `internal/thirdparty/` | `src/thirdparty/` when the app has `src/`, else `thirdparty/` | `ThirdParty/` | `src/thirdparty/` as a module, or `thirdparty/<crate>/` as a path crate | `lib/src/thirdparty/` |
+| Manifest | `internal/thirdparty/manifest.json` | `thirdparty/manifest.json` | `ThirdParty/manifest.json` | `thirdparty/manifest.json` | `thirdparty/manifest.json` |
+| Tests run with | `go test ./...` | the `test` script, else `node --test` | `dotnet test` | `cargo test` | `dart test` or `flutter test` |
+| Reference file | `references/go.md` | `references/js.md` | `references/dotnet.md` | `references/rust.md` | `references/dart.md` |
+| Fixtures | `testdata/app-*` | `testdata/npm/` | `testdata/nuget/` | `testdata/cargo/` | `testdata/pub/` |
 
 Risk flags per ecosystem (the `flags` field of the scan):
 
@@ -580,10 +589,12 @@ Risk flags per ecosystem (the `flags` field of the scan):
   its repository and commit), `native`, `build_targets` (the package runs code in the
   build), `analyzers`, `tools`.
 - **cargo:** `build_script`, `proc_macro`, `unsafe`, `ffi`, `net`, `exec`, `fs`, `env`.
+- **pub:** `plugin`, `native`, `build_hook`, `builder`, `ffi`, `mirrors`, `net`, `exec`, `fs`, `env`,
+  `assets`, `generated`, `conditional_import`.
 
 Hard stops for copying without asking: npm `native`, `minified`, `dynamic_require`, `eval`;
 nuget `binary_only` without `source_available`, `native`, `build_targets`; cargo
-`build_script`, `proc_macro`, `ffi`. An npm package with `install_scripts` is always shown to
+`build_script`, `proc_macro`, `ffi`; pub `plugin`, `native`, `build_hook`, `builder`, `ffi`, `mirrors`. An npm package with `install_scripts` is always shown to
 the developer, whatever happens to it.
 
 Where an ecosystem's advisories name no functions, a copied or rewritten entry with an
@@ -594,7 +605,7 @@ field `deadcode_available` stays for compatibility. For .NET it also has
 `usage_confidence: "low"`, because which package a `using` line belongs to cannot be read
 from source alone; the agent confirms with a trial build.
 
-Manifest entries of npm, NuGet and cargo have the field `origin`, `public` or `private`, because the
+Manifest entries of npm, NuGet, cargo and pub have the field `origin`, `public` or `private`, because the
 lockfile no longer names a package after its removal:
 
 - `check` never looks up a `private` entry. When the project still has the package and its source says
@@ -609,8 +620,8 @@ Other additions to the helper:
 - `--packages-dir DIR` on `scan` and `check` names the NuGet global packages folder; a
   package that is not restored there gets the flag `not_restored`.
 - `surgeon symbols` exists for Go and Rust, the two ecosystems whose advisories name
-  functions. For JS/TS and .NET the manifest lists the copied files instead.
-- `surgeon unused` exists for all four. For JS/TS, C# and Rust it counts mentions of a
+  functions. For JS/TS, .NET and Dart the manifest lists the copied files instead.
+- `surgeon unused` exists for all. For JS/TS, C#, Rust and Dart it counts mentions of a
   declared name instead of parsing the language.
 - `check` handles the entries and `kept` items of the app's own ecosystem; an entry of
   another ecosystem is reported as skipped.
@@ -648,6 +659,10 @@ never to download one itself.
   without asking. A small crate is copied in as a module, where the compiler reports every
   unused item; a larger one becomes a local path crate.
 
+- **Dart and Flutter:** Flutter builds plugins, fonts and assets into the app without an import, so the
+  scan counts such packages as used. Plugins are native code for each platform and usually stay. A code
+  generator can go while its generated files stay. A Flutter app keeps about twenty packages that the SDK needs.
+
 ### Fixtures without a network
 
 - **npm:** the fixture commits its `node_modules/` folder and a `package-lock.json` whose
@@ -658,6 +673,8 @@ never to download one itself.
   for the global packages folder. Fixtures that are built get their packages from a local
   feed that a prepare script creates with `dotnet pack`; the feed and the restored packages
   are not committed.
+- **pub:** each fixture has a `pub-cache/` folder in the form of pub's own cache, which `PUB_CACHE` points to.
+  `.dart_tool/` holds paths of the computer and is never committed.
 
 ## Build order
 
@@ -700,6 +717,10 @@ never to download one itself.
 12. **Sample apps.** One small app per new ecosystem with real public packages. Large real projects in
     these ecosystems have not been tried yet.
 13. **Release 0.2.0.** Check: the published files, their attestation and the download by the installer.
+14. **Large libraries.** The question to the developer, for all ecosystems.
+15. **Dart and Flutter:** fixtures, helper, `dart.md`, runs on the fixtures, one sample Dart app and one
+    sample Flutter app with real packages. `tools/get-dart.sh` gets a fixed Dart version for the workflow.
+16. **Release 0.3.0.** Check: as for 0.2.0.
 
 ## Defaults chosen without asking (change any of these)
 

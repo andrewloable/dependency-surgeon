@@ -13,8 +13,8 @@ the loop **scan → decide → cut → verify → security-check → report**. O
 **Claude Code, OpenAI Codex, Gemini CLI, Cursor and OpenCode**, and any other agent can be
 pointed at it.
 
-> Works on **Go modules, JavaScript and TypeScript (npm), .NET (NuGet) and Rust (cargo)**. The design is
-> in [plan.md](plan.md); what changed in each version is in [CHANGELOG.md](CHANGELOG.md).
+> Works on **Go modules, JavaScript and TypeScript (npm), .NET (NuGet), Rust (cargo) and Dart
+> and Flutter (pub)**. The design is in [plan.md](plan.md); what changed in each version is in [CHANGELOG.md](CHANGELOG.md).
 
 ---
 
@@ -74,6 +74,8 @@ Around that ladder it always does the following:
   put to you to decide, and the default is to reimplement or keep, not to copy.
 - **Checks the size of the job.** Large or risky libraries (native code, install or build scripts,
   crypto, parsers of untrusted input) are not cut up without asking you.
+- **Lets you decide about large libraries.** For a library of more than 5,000 lines it tells you the size
+  and how little or much of it you use, and you choose: keep it, or reimplement what you use.
 - **Verifies every change against your tests.** Call sites without test coverage get tests
   first, run against the original library, before any code moves.
 - **Security-checks all derived code**, copied or reimplemented: malicious behaviour, known
@@ -113,8 +115,9 @@ is covered by it.
 | **JS/TS** (npm) | `package-lock.json` | whole files first, then functions | no compiler catches a wrong cut, so tests matter most; install scripts are never run |
 | **.NET** (NuGet) | `packages.lock.json` | source files, only from the repository that the package names, and only when you agree | most packages have no source: the usual ways are the base class library, own code, or keep |
 | **Rust** (cargo) | `Cargo.lock` | as a module of your app, or as a local crate | the compiler finds unused code; advisories name functions, so the fix check is precise |
+| **Dart, Flutter** (pub) | `pubspec.lock` and `.dart_tool` | whole files first, then functions | plugins have native code and usually stay; a Flutter app keeps the packages its SDK needs; few advisories exist for Dart |
 
-yarn and pnpm lock files, F#, Visual Basic and `packages.config` are not supported. One run handles one
+yarn and pnpm lock files, F#, Visual Basic, `packages.config` and pub workspaces are not supported. One run handles one
 ecosystem.
 
 ## What it does not do
@@ -152,6 +155,7 @@ ecosystem.
 | JS/TS | `node`, `npm`, a `package-lock.json` and an installed `node_modules` |
 | .NET | the .NET SDK, and lock files. The skill offers to turn them on |
 | Rust | `cargo`; `cargo test` must be able to link on your machine |
+| Dart, Flutter | `dart` or `flutter`, and a `pubspec.lock`. In CI, `pub get` must run before `surgeon check` |
 
 ## Install details
 
@@ -272,6 +276,7 @@ Rules for the install:
 | JS/TS | `src/thirdparty/<package>/`, or `thirdparty/<package>/` without a `src` folder | `thirdparty/manifest.json` |
 | .NET | `ThirdParty/<PackageId>/` in the project's folder | `ThirdParty/manifest.json` |
 | Rust | `src/thirdparty/<module>/` or `thirdparty/<crate>/` | `thirdparty/manifest.json` |
+| Dart, Flutter | `lib/src/thirdparty/<package>/` | `thirdparty/manifest.json` |
 
 The project file and the lock file lose the removed modules.
 
@@ -283,7 +288,7 @@ npm and .NET projects the package manager's own check asks its registry. Never s
 
 - Go modules matched by your `GOPRIVATE` setting;
 - npm packages that do not come from `registry.npmjs.org`, NuGet packages that do not come from
-  `nuget.org`, and crates that do not come from crates.io.
+  `nuget.org`, crates that do not come from crates.io, and Dart packages that do not come from `pub.dev`.
 
 Without your permission nothing is looked up and the report says so. No source code leaves your machine.
 The dependency guard works locally.
@@ -293,9 +298,9 @@ The dependency guard works locally.
 ```
 setup.sh, setup.ps1     the installer
 dependency-surgeon/     the skill: SKILL.md, VERSION, references/, scripts/go/ (the "surgeon" helper)
-tools/                  builds the released helper programs
+tools/                  builds the released helper programs, and gets Dart for the workflow
 tests/                  tests of the installer, the build and the fixtures
-testdata/               small apps in Go, JS/TS, .NET and Rust with fake libraries, to test the skill
+testdata/               small apps in Go, JS/TS, .NET, Rust and Dart with fake libraries, to test the skill
 .github/workflows/      tests and builds a release when a version tag is pushed
 CHANGELOG.md            what changed in each version
 plan.md                 the design
@@ -312,7 +317,7 @@ bash tests/test-setup.sh
 pwsh tests/test-setup.ps1
 ```
 
-`bash tests/test-fixtures.sh` runs the tests of all fixture apps; it needs Go, Node.js, .NET and Rust.
+`bash tests/test-fixtures.sh` runs the tests of all fixture apps; it needs Go, Node.js, .NET, Rust and Dart.
 `bash tests/test-build-helper.sh` tests the build script. The workflow in `.github/workflows` runs all of
 these on Linux, macOS and Windows when a version tag is pushed, and makes the release only when they
 pass. Nothing runs on ordinary commits.

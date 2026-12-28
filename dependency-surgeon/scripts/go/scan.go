@@ -61,6 +61,7 @@ type ScanResult struct {
 	AppModule         string        `json:"app_module"`
 	DeadcodeAvailable bool          `json:"deadcode_available"`
 	DeadcodeError     string        `json:"deadcode_error,omitempty"`
+	Reachability      string        `json:"reachability"` // functions, files or none
 	Dependencies      []*Dependency `json:"dependencies"`
 
 	// dead holds the unreachable functions per import path, nil when deadcode gave no answer.
@@ -70,6 +71,7 @@ type ScanResult struct {
 func runScan(args []string, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("scan", flag.ContinueOnError)
 	fs.SetOutput(stderr)
+	eco := fs.String("ecosystem", "", "go, npm, nuget or cargo (default: found from the project file)")
 	dir := fs.String("dir", ".", "root folder of the app")
 	osvDir := fs.String("osv-dir", "", "read advisories from saved files in this folder, not from the network")
 	offline := fs.Bool("offline", false, "do not look up advisories")
@@ -79,13 +81,21 @@ func runScan(args []string, stdout, stderr io.Writer) int {
 	if *offline && *osvDir != "" {
 		return fail(stderr, errors.New("--offline and --osv-dir exclude each other"))
 	}
-	res, err := scan(*dir)
-	if err == nil && !*offline {
-		err = addAdvisories(*dir, *osvDir, res, stderr)
+	e, err := findEcosystem(*eco, *dir)
+	if err == nil {
+		err = e.supports(e.scan != nil)
 	}
 	if err != nil {
 		return fail(stderr, err)
 	}
+	res, err := e.scan(*dir)
+	if err == nil && !*offline {
+		err = addAdvisories(e, *dir, *osvDir, res, stderr)
+	}
+	if err != nil {
+		return fail(stderr, err)
+	}
+	res.Ecosystem = e.name
 	return writeJSON(stdout, stderr, res)
 }
 
@@ -158,7 +168,7 @@ func scan(dir string) (*ScanResult, error) {
 	if err != nil {
 		return nil, err
 	}
-	res := &ScanResult{Ecosystem: "go", Dependencies: []*Dependency{}}
+	res := &ScanResult{Dependencies: []*Dependency{}}
 	symbols, err := appSymbols(b.app, b.pkgs)
 	if err != nil {
 		return nil, err
@@ -220,6 +230,10 @@ func scan(dir string) (*ScanResult, error) {
 		return res.Dependencies[i].Module < res.Dependencies[j].Module
 	})
 	addReachability(dir, res, b.byModule)
+	res.Reachability = "none"
+	if res.DeadcodeAvailable {
+		res.Reachability = "functions"
+	}
 	return res, nil
 }
 

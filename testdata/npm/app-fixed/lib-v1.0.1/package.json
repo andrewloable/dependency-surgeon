@@ -1,0 +1,10 @@
+{
+  "name": "parselib",
+  "version": "1.0.1",
+  "description": "Parses size and duration texts",
+  "license": "MIT",
+  "main": "index.js",
+  "scripts": {
+    "test": "node --test"
+  }
+}

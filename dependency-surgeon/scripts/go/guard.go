@@ -10,9 +10,6 @@ func unlistedModules(dir string, kept []Kept) (unlisted, keptUnused []string, er
 	}
 	allowed, unused := set{}, set{}
 	for _, k := range kept {
-		if k.Ecosystem != "go" {
-			continue
-		}
 		allowed.add(k.Module)
 		if len(b.byModule[k.Module]) == 0 {
 			unused.add(k.Module)

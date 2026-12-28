@@ -12,9 +12,10 @@ The measure of success is the number of third-party modules left. The target is 
 
 ## Settings
 
-- vendor without asking up to: 1500 reachable lines
-- copied code lives in: `internal/thirdparty/`
-- manifest: `internal/thirdparty/manifest.json`
+- vendor without asking up to: 1500 reachable lines (where the language reference says the reachable
+  count is not available, use the total lines of the code that would be copied)
+- copied code lives in: the folder the language reference names
+- manifest: the path the language reference names
 - notices: `THIRD_PARTY_NOTICES.md`
 - report: `dependency-surgeon-report.md`
 
@@ -78,10 +79,22 @@ sub-agents.
 
 ## Language support
 
-Find out the ecosystem from the project files. A `go.mod` file means Go: read `references/go.md`
-now, do its setup, and take every command from it. This is "the language reference" below.
+Find the ecosystem by the project file in the app's root folder:
 
-Any other ecosystem is not supported yet. Say so and stop.
+| Project file | Ecosystem | Reference file |
+|---|---|---|
+| `go.mod` | Go | `references/go.md` |
+| `package.json` | JS/TS | `references/js.md` |
+| `*.csproj` or `*.sln` | .NET | `references/dotnet.md` |
+| `Cargo.toml` | Rust | `references/rust.md` |
+
+Read that file now, do its setup, and take every command, the folder for copied code and the
+manifest path from it. It is "the language reference" below. When it does not exist in this copy of
+the skill, say that the ecosystem is not supported yet and stop.
+
+- Project files of several ecosystems in the root: ask which one to work on. One run handles one
+  ecosystem. Pass the choice to the helper with its `--ecosystem` option.
+- No project file in the root (a repository with several apps): ask which folder is the app.
 
 ## The workflow
 

@@ -83,7 +83,7 @@ func TestLicenseNotice(t *testing.T) {
 }
 
 func TestLicenseCategoryNeverPermissiveByDefault(t *testing.T) {
-	for _, id := range []string{"unknown", "none", "multiple", "Foo-1.0", "", "MIT OR GPL-2.0"} {
+	for _, id := range []string{"unknown", "none", "multiple", "Foo-1.0", "", "GPL-2.0 OR Foo-1.0"} {
 		equal(t, id, licenseCategory(id), "ask")
 	}
 }
@@ -104,5 +104,42 @@ func TestGuessSPDXRealTexts(t *testing.T) {
 		if got := guessSPDX(tt.text); got != tt.want {
 			t.Errorf("guessSPDX(%.30q) = %q, want %q", tt.text, got, tt.want)
 		}
+	}
+}
+
+func TestLicenseCategoryExpressions(t *testing.T) {
+	for spdx, want := range map[string]string{
+		"MIT OR GPL-3.0-only":                       "permissive",
+		"(MIT OR Apache-2.0)":                       "permissive",
+		"MIT AND GPL-3.0-only":                      "ask",
+		"MIT AND BSD-3-Clause":                      "permissive",
+		"MIT AND ISC OR 0BSD":                       "ask",
+		"(MIT OR ISC) AND 0BSD":                     "ask",
+		"GPL-2.0-only WITH Classpath-exception-2.0": "ask",
+		"UNLICENSED":                                "ask",
+		"Unlicense":                                 "permissive",
+		"SEE LICENSE IN LICENSE.txt":                "ask",
+	} {
+		equal(t, spdx, licenseCategory(spdx), want)
+	}
+}
+
+func TestWithLicenseField(t *testing.T) {
+	for _, tt := range []struct {
+		field, guesses, spdx, category string
+	}{
+		{"MIT", "MIT", "MIT", "permissive"},
+		{"MIT", "", "MIT", "permissive"},
+		{"MIT", "GPL-3.0", "multiple", "ask"},
+		{"GPL-3.0-or-later", "GPL-3.0", "GPL-3.0-or-later", "ask"},
+		{"MIT OR Apache-2.0", "Apache-2.0,MIT", "MIT OR Apache-2.0", "permissive"},
+		{"MIT OR Apache-2.0", "multiple", "MIT OR Apache-2.0", "permissive"},
+		{"MIT", "multiple", "multiple", "ask"},
+		// A text that was not recognised may hold a restriction.
+		{"MIT", "unknown", "MIT", "ask"},
+	} {
+		guesses := strings.FieldsFunc(tt.guesses, func(r rune) bool { return r == ',' })
+		l := withLicenseField(License{}, guesses, tt.field)
+		equal(t, tt.field+" with "+tt.guesses, []string{l.SPDX, l.Category}, []string{tt.spdx, tt.category})
 	}
 }

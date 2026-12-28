@@ -1,0 +1,9 @@
+<?xml version="1.0"?>
+<doc>
+  <assembly><name>Example.Closed</name></assembly>
+  <members>
+    <member name="T:Example.Closed.Checksum" />
+    <member name="M:Example.Closed.Checksum.Of(System.String)" />
+    <member name="M:Example.Closed.Checksum.Hex(System.Int32)" />
+  </members>
+</doc>

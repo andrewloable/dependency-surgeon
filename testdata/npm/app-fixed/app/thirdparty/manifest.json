@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "skill_version": "0.1.0",
+  "kept": [],
+  "entries": [
+    {
+      "ecosystem": "npm",
+      "module": "parselib",
+      "version": "1.0.0",
+      "mode": "vendored",
+      "license": "MIT",
+      "date": "2026-12-28",
+      "path": "src/thirdparty/parselib",
+      "packages": [{"path": "parselib/index.js", "symbols": []}],
+      "security_findings": [],
+      "applied_fixes": []
+    }
+  ]
+}

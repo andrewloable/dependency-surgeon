@@ -1,5 +1,10 @@
 # Go: commands for each step, and the traps
 
+## Paths
+
+- Copied code lives in `internal/thirdparty/`.
+- The manifest is `internal/thirdparty/manifest.json`.
+
 `SKILL.md` says what to do in each step. This file says how to do it for a Go module. The step
 numbers are the same.
 

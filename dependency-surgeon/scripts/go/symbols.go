@@ -15,6 +15,7 @@ import (
 func runSymbols(args []string, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("symbols", flag.ContinueOnError)
 	fs.SetOutput(stderr)
+	eco := fs.String("ecosystem", "go", "go, npm, nuget or cargo")
 	dir := fs.String("dir", "", "folder with the code (required)")
 	importPath := fs.String("import-path", "", "import path the folder has in the library (required)")
 	if err := fs.Parse(args); err != nil {
@@ -23,7 +24,14 @@ func runSymbols(args []string, stdout, stderr io.Writer) int {
 	if *dir == "" || *importPath == "" {
 		return fail(stderr, errors.New("symbols needs --dir and --import-path"))
 	}
-	pkgs, err := declaredSymbols(*dir, *importPath)
+	e, err := findEcosystem(*eco, *dir)
+	if err == nil {
+		err = e.supports(e.symbols != nil)
+	}
+	if err != nil {
+		return fail(stderr, err)
+	}
+	pkgs, err := e.symbols(*dir, *importPath)
 	if err != nil {
 		return fail(stderr, err)
 	}

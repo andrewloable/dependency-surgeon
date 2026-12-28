@@ -1,0 +1,18 @@
+<?xml version="1.0"?>
+<doc>
+  <assembly><name>Example.MiniLib</name></assembly>
+  <members>
+    <member name="T:Example.MiniLib.Text" />
+    <member name="F:Example.MiniLib.Text.MaxWidth" />
+    <member name="M:Example.MiniLib.Text.Slugify(System.String)" />
+    <member name="M:Example.MiniLib.Text.Truncate(System.String,System.Int32)" />
+    <member name="M:Example.MiniLib.Text.Reverse(System.String)" />
+    <member name="M:Example.MiniLib.Text.IsPalindrome(System.String)" />
+    <member name="M:Example.MiniLib.Text.CountWords(System.String)" />
+    <member name="M:Example.MiniLib.Text.Capitalize(System.String)" />
+    <member name="M:Example.MiniLib.Text.Repeat(System.String,System.Int32)" />
+    <member name="M:Example.MiniLib.Text.PadLeft(System.String,System.Int32)" />
+    <member name="M:Example.MiniLib.Text.PadRight(System.String,System.Int32)" />
+    <member name="M:Example.MiniLib.Text.Center(System.String)" />
+  </members>
+</doc>

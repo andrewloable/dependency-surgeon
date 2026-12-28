@@ -27,6 +27,7 @@ type Unused struct {
 func runUnused(args []string, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("unused", flag.ContinueOnError)
 	fs.SetOutput(stderr)
+	eco := fs.String("ecosystem", "", "go, npm, nuget or cargo (default: found from the project file)")
 	dir := fs.String("dir", "", "folder with the copied code (required)")
 	root := fs.String("module-root", ".", "root folder of the app module")
 	if err := fs.Parse(args); err != nil {
@@ -35,7 +36,14 @@ func runUnused(args []string, stdout, stderr io.Writer) int {
 	if *dir == "" {
 		return fail(stderr, errors.New("unused needs --dir"))
 	}
-	found, err := findUnused(*dir, *root)
+	e, err := findEcosystem(*eco, *root)
+	if err == nil {
+		err = e.supports(e.unused != nil)
+	}
+	if err != nil {
+		return fail(stderr, err)
+	}
+	found, err := e.unused(*dir, *root)
 	if err != nil {
 		return fail(stderr, err)
 	}

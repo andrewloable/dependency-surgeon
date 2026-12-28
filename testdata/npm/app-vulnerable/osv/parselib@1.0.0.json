@@ -1,0 +1,15 @@
+{
+  "vulns": [
+    {
+      "id": "GHSA-0000-0000-0001",
+      "aliases": [],
+      "summary": "parseSize returns NaN for empty input",
+      "affected": [
+        {
+          "package": {"name": "parselib", "ecosystem": "npm"},
+          "ranges": [{"type": "SEMVER", "events": [{"introduced": "0"}, {"fixed": "1.0.1"}]}]
+        }
+      ]
+    }
+  ]
+}

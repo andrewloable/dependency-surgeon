@@ -35,6 +35,16 @@ on them.
 The fixed version (v1.0.1) of `example.com/parselib` is in `lib-fixed` in `app-vulnerable` and in
 `lib-v1.0.1` in `app-fixed`.
 
+## Other ecosystems
+
+The Go fixtures stay in `testdata/app-*`. Fixtures for other ecosystems live in `testdata/npm/`,
+`testdata/nuget/` and `testdata/cargo/`, each with its own `README.md` that states its conventions.
+For all of them:
+
+- Every fixture works without a network.
+- Made-up package names start with `example` or use the scope `@example`.
+- Fake advisory IDs have the form `GHSA-0000-0000-000N` and `RUSTSEC-9999-000N`.
+
 ## Running one fixture
 
 ```

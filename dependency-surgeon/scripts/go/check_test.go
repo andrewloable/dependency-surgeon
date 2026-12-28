@@ -87,11 +87,19 @@ func TestCheckNoAdvisories(t *testing.T) {
 	contains(t, text, `"advisories": []`)
 }
 
-func TestCheckUnsupportedEcosystem(t *testing.T) {
-	manifest := parselibManifest(t, `"ecosystem": "go"`, `"ecosystem": "npm"`)
-	res, text := check(t, 0, "--manifest", manifest, "--dir", fixture(t, "app-fixed/app"), "--osv-dir", fixture(t, "app-fixed/osv"))
-	equal(t, "skipped", res.Entries[0].Skipped, "unsupported ecosystem")
-	equal(t, "has advisories", strings.Contains(text, `"advisories"`), false)
+func TestCheckOtherEcosystemSkipped(t *testing.T) {
+	manifest := parselibManifest(t, `"entries": [`, `"entries": [{"ecosystem": "npm", "module": "left",
+		"version": "1.0.0", "mode": "reimplemented", "path": "left.js"},`)
+	res, _ := check(t, 1, "--manifest", manifest, "--dir", fixture(t, "app-fixed/app"), "--osv-dir", fixture(t, "app-fixed/osv"))
+	equal(t, "skipped", res.Entries[0].Skipped, "other ecosystem")
+	equal(t, "has advisories", res.Entries[0].Advisories == nil, true)
+	res.Entries = res.Entries[1:]
+	equal(t, "statuses", statuses(t, res), map[string]string{"GO-9999-0001": "affected", "GO-9999-0002": "not_affected"})
+}
+
+func TestCheckDefaultManifest(t *testing.T) {
+	res, _ := check(t, 1, "--dir", fixture(t, "app-fixed/app"), "--osv-dir", fixture(t, "app-fixed/osv"))
+	equal(t, "affected", res.Affected, 1)
 }
 
 func TestCheckPrivateModule(t *testing.T) {

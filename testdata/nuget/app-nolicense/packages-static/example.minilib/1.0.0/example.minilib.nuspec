@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<package xmlns="http://schemas.microsoft.com/packaging/2013/05/nuspec.xsd">
+  <metadata>
+    <id>Example.MiniLib</id>
+    <version>1.0.0</version>
+    <authors>The Minilib Authors</authors>
+    <licenseUrl>https://example.com/license</licenseUrl>
+    <description>Small string helpers</description>
+    <repository type="git" url="https://example.com/minilib" commit="0000000000000000000000000000000000000001" />
+  </metadata>
+</package>

@@ -10,7 +10,7 @@ derived from a library is security-checked. Go comes first; JS/TS, Rust and .NET
 
 | Question | Decision |
 |---|---|
-| Ecosystem | Go modules first; JS/TS, Rust and .NET later (see "Later ecosystems") |
+| Ecosystem | Go modules first; then JS/TS, .NET and Rust (see "More ecosystems") |
 | Aim | Remove as many dependencies as possible; keeping one needs a stated reason |
 | Security | Every piece of code derived from a library is security-checked, every time |
 | Packaging | Skill folder (`SKILL.md` plus `scripts/`) in the open Agent Skills format, placed by an installer (`setup.sh`, `setup.ps1`) |
@@ -507,27 +507,119 @@ module that a kept module needs is covered by it.
 `mode` is `vendored` or `reimplemented`. A reimplemented entry has `path` set to the file or
 folder of the replacement and an empty `packages` list.
 
-## Later ecosystems
+## More ecosystems: JS/TS, .NET and Rust
 
-Go is built first. JS/TS, Rust and .NET follow, in an order still to be decided. To keep that
-cheap without building anything for it now:
+Go is built. JS/TS (npm), .NET (NuGet) and Rust (cargo) follow, in that order. The workflow
+of nine steps, the license table, the security checklist and the manifest stay as they are.
+What is added per ecosystem is a reference file, fixtures, and support in the helper.
 
-- `SKILL.md`, the license table, the security checklist and the manifest format name no
-  language. Everything Go-specific sits in `references/go.md` and `scripts/go/`.
-- Adding an ecosystem means adding `references/<name>.md`, `scripts/<name>/` and fixtures.
-  The workflow steps stay the same.
-- The manifest has an `ecosystem` field, and OSV already covers npm, crates.io and NuGet, so
-  the upstream fix check carries over.
-- No shared framework or plugin interface is written now. What the ecosystems really have in
-  common will be clear once the second one exists.
+### Decisions
 
-What each one will need, as far as can be said today:
+- **One helper for all ecosystems.** The Go program `surgeon` in
+  `dependency-surgeon/scripts/go/` is extended; it is not rewritten per language. License
+  detection, advisory lookup, manifest reading, `check` and the guard are shared. The folder
+  name says what the helper is written in, not what it analyses.
+- **Prebuilt binaries.** A JS, .NET or Rust developer should not need Go. Releases publish
+  the helper for Linux, macOS and Windows with checksums and build provenance; the installer
+  downloads and verifies one on request. Builds are reproducible, so anyone can rebuild and
+  compare. Building from source stays possible.
+- **`--ecosystem`.** Every command takes `--ecosystem go|npm|nuget|cargo`. Without it the
+  helper detects the ecosystem from the project file in `--dir`; when it finds more than one
+  it stops and asks for the option.
+- **The helper still uses the Go standard library only**, and still never changes the app.
+  Language tools (`cargo`, the compilers, `node`) are run as separate programs where needed,
+  as `deadcode` is for Go. The guard needs none of them: it reads the lockfile.
+- **Compiled or not decides how to prune.** Go, Rust and C# fail to build when a needed
+  declaration is deleted, so "delete, build, test" is safe. JavaScript does not, so pruning
+  there is by whole files along the import graph first, and inside files only with care.
 
-| Ecosystem | Find usage and dead code with | Expected hard parts |
-|---|---|---|
-| JS/TS | TypeScript compiler API; bundler tree-shaking output | dynamic `require`, side-effect imports, install scripts, CommonJS/ESM mix, very deep transitive trees |
-| Rust | `cargo metadata`, compiler dead-code warnings on the copied crate | proc macros, `build.rs`, feature flags, trait and generic resolution |
-| .NET | Roslyn analysers, the IL trimmer's analysis | reflection, source generators, packages shipped only as binaries (no source to copy) |
+### Per ecosystem
+
+| | Go | JS/TS | .NET | Rust |
+|---|---|---|---|---|
+| `ecosystem` value | `go` | `npm` | `nuget` | `cargo` |
+| Advisory database name (OSV) | `Go` | `npm` | `NuGet` | `crates.io` |
+| Project file (detection) | `go.mod` | `package.json` | `*.csproj` or `*.sln` | `Cargo.toml` |
+| Dependency graph read from | `go list` | `package-lock.json` (version 2 or 3) | `packages.lock.json` | `Cargo.lock` |
+| Source of a dependency is in | the module cache | `node_modules/<name>` | the global packages folder, `<id>/<version>/` | the folder `cargo metadata` names |
+| Third-party means | not the main module | a lockfile entry under `node_modules/` that is not a link into the project | a lock file entry whose type is not `Project` | a `Cargo.lock` package with a `source` line |
+| Never sent to the advisory service | matches `GOPRIVATE` | `resolved` does not start with `https://registry.npmjs.org/` | `.nupkg.metadata` names a source other than `https://api.nuget.org/v3/index.json`, or is missing | `source` is not `registry+https://github.com/rust-lang/crates.io-index` |
+| Test-only dependencies | used only from tests | `dev` entries of the lockfile | none (test projects are projects) | dev-dependencies |
+| Usage found by | `go/parser` | scanning `import`, `export from`, `require`, `import()` | `using` lines matched to the package's namespaces; low confidence, confirmed by a trial build | scanning `use` and `crate_name::` paths |
+| Reachability | functions, from `deadcode` | files, along the package's import graph | none | none |
+| Unused declarations in copied code | `surgeon unused` | `surgeon unused` (identifier counts; text inside strings counts as a use) | `surgeon unused`, then the compiler | compiler `dead_code` warnings when copied as a module; `surgeon unused` when copied as a path crate |
+| Advisories name functions | yes | no | no | yes (`affects.functions`) |
+| Copied code goes to | `internal/thirdparty/` | `src/thirdparty/` when the app has `src/`, else `thirdparty/` | `ThirdParty/` | `src/thirdparty/` as a module, or `thirdparty/<crate>/` as a path crate |
+| Manifest | `internal/thirdparty/manifest.json` | `thirdparty/manifest.json` | `ThirdParty/manifest.json` | `thirdparty/manifest.json` |
+| Tests run with | `go test ./...` | the `test` script, else `node --test` | `dotnet test` | `cargo test` |
+| Reference file | `references/go.md` | `references/js.md` | `references/dotnet.md` | `references/rust.md` |
+| Fixtures | `testdata/app-*` | `testdata/npm/` | `testdata/nuget/` | `testdata/cargo/` |
+
+Risk flags per ecosystem (the `flags` field of the scan):
+
+- **npm:** `install_scripts` (the package runs code when installed), `native`, `bin`,
+  `dynamic_require`, `eval`, `net`, `exec`, `fs`, `env`, `wasm`, `minified`, `types_only`.
+- **nuget:** `binary_only` (no source in the package), `source_available` (the package names
+  its repository and commit), `native`, `build_targets` (the package runs code in the
+  build), `analyzers`, `tools`.
+- **cargo:** `build_script`, `proc_macro`, `unsafe`, `ffi`, `net`, `exec`, `fs`, `env`.
+
+Hard stops for copying without asking: npm `native`, `minified`, `dynamic_require`, `eval`;
+nuget `binary_only` without `source_available`, `native`, `build_targets`; cargo
+`build_script`, `proc_macro`, `ffi`. An npm package with `install_scripts` is always shown to
+the developer, whatever happens to it.
+
+Where an ecosystem's advisories name no functions, a copied or rewritten entry with an
+advisory is `check_by_hand`: the agent reads the advisory against the code that was kept.
+
+The scan output gains one field, `reachability`: `functions`, `files` or `none`. The Go
+field `deadcode_available` stays for compatibility. For .NET it also has
+`usage_confidence: "low"`, because which package a `using` line belongs to cannot be read
+from source alone; the agent confirms with a trial build.
+
+Other additions to the helper:
+
+- `surgeon version` prints the version the helper was built for.
+- `--packages-dir DIR` on `scan` and `check` names the NuGet global packages folder; a
+  package that is not restored there gets the flag `not_restored`.
+- `surgeon symbols` exists for Go and Rust, the two ecosystems whose advisories name
+  functions. For JS/TS and .NET the manifest lists the copied files instead.
+- `surgeon unused` exists for all four. For JS/TS, C# and Rust it counts mentions of a
+  declared name instead of parsing the language.
+- `check` handles the entries and `kept` items of the app's own ecosystem; an entry of
+  another ecosystem is reported as skipped.
+
+Getting the helper: the installer takes `--helper build` (needs Go) or `--helper download`
+(fetches the program for the skill's version from the release, refuses it when the checksum
+does not match, and checks build provenance when the `gh` program is installed). It does
+neither by default. `references/helper.md` tells the agent where to look for the helper and
+never to download one itself.
+
+### What is hard, and how it is handled
+
+- **JS/TS:** nothing checks a deleted function at build time. Prune whole files first; inside
+  a file delete only names that `surgeon unused` reports and that no string anywhere
+  mentions; then load every kept file and run the tests. Packages that are minified, load
+  modules by computed names, or have install scripts or native parts are not cut up without
+  asking.
+- **.NET:** most packages ship compiled code only. Copying means taking the source from the
+  repository and commit the package names, which needs the developer's agreement and
+  cannot be proven to match the binary. Without a named source the rungs left are replace,
+  reimplement, or keep.
+- **Rust:** crates with a build script, procedural macros or foreign code are not copied
+  without asking. A small crate is copied in as a module, where the compiler reports every
+  unused item; a larger one becomes a local path crate.
+
+### Fixtures without a network
+
+- **npm:** the fixture commits its `node_modules/` folder and a `package-lock.json` whose
+  entries look like registry entries. `npm ci` and `npm install` are never run in a fixture.
+- **cargo:** the fixture has a `vendor/` folder and a `.cargo/config.toml` that replaces the
+  registry with it, so `Cargo.lock` carries the registry source line.
+- **nuget:** helper tests use a committed `packages.lock.json` and a small committed stand-in
+  for the global packages folder. Fixtures that are built get their packages from a local
+  feed that a prepare script creates with `dotnet pack`; the feed and the restored packages
+  are not committed.
 
 ## Build order
 
@@ -579,7 +671,6 @@ What each one will need, as far as can be said today:
 
 ## Out of scope for v1
 
-- JS/TS, Rust and .NET support (planned next, see "Later ecosystems").
 - A CI mode of the whole skill. Only `surgeon check` (advisories and the dependency guard)
   runs without an agent.
 - Sensitivity tiers and a mapping to compliance standards.

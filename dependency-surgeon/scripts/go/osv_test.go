@@ -87,7 +87,7 @@ func wantStatus(t *testing.T, app, osvDir, want string) {
 
 func TestQueryOSV(t *testing.T) {
 	seen := osvServer(t, advisoryFile(t, "app-vulnerable"))
-	data, err := queryOSV(osvBaseURL, "example.com/parselib", "v1.0.0")
+	data, err := queryOSV(osvBaseURL, "Go", "example.com/parselib", "v1.0.0")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -98,9 +98,17 @@ func TestQueryOSV(t *testing.T) {
 	}})
 }
 
+func TestOSVUsesEcosystemName(t *testing.T) {
+	seen := osvServer(t, "{}")
+	if _, err := queryOSV(osvBaseURL, "npm", "left", "1.0.0"); err != nil {
+		t.Fatal(err)
+	}
+	equal(t, "package", (*seen)[0]["package"], any(map[string]any{"name": "left", "ecosystem": "npm"}))
+}
+
 func TestQueryOSVPages(t *testing.T) {
 	seen := osvServer(t, `{"vulns": [{"id": "GO-9999-0001"}], "next_page_token": "t2"}`, `{"vulns": [{"id": "GO-9999-0002"}]}`)
-	data, err := queryOSV(osvBaseURL, "example.com/parselib", "v1.0.0")
+	data, err := queryOSV(osvBaseURL, "Go", "example.com/parselib", "v1.0.0")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -114,7 +122,7 @@ func TestQueryOSVPages(t *testing.T) {
 
 func TestQueryOSVError(t *testing.T) {
 	osvServer(t)
-	_, err := queryOSV(osvBaseURL, "example.com/parselib", "v1.0.0")
+	_, err := queryOSV(osvBaseURL, "Go", "example.com/parselib", "v1.0.0")
 	if err == nil || !strings.Contains(err.Error(), "500") {
 		t.Errorf("error = %v, want one that contains 500", err)
 	}

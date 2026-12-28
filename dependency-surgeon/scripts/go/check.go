@@ -5,7 +5,6 @@ import (
 	"flag"
 	"fmt"
 	"io"
-	"os"
 	"path/filepath"
 )
 
@@ -32,8 +31,9 @@ type CheckEntry struct {
 func runCheck(args []string, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("check", flag.ContinueOnError)
 	fs.SetOutput(stderr)
-	manifest := fs.String("manifest", filepath.Join("internal", "thirdparty", "manifest.json"), "manifest file")
-	dir := fs.String("dir", "", "root folder of the app (default: two folders above the manifest)")
+	eco := fs.String("ecosystem", "", "go, npm, nuget or cargo (default: found from the project file)")
+	manifest := fs.String("manifest", "", "manifest file (default: where the skill puts it in the app)")
+	dir := fs.String("dir", "", "root folder of the app (default: the nearest folder above the manifest with a project file)")
 	osvDir := fs.String("osv-dir", "", "read advisories from saved files in this folder, not from the network")
 	offline := fs.Bool("offline", false, "do not look up advisories, only run the dependency guard")
 	if err := fs.Parse(args); err != nil {
@@ -42,25 +42,47 @@ func runCheck(args []string, stdout, stderr io.Writer) int {
 	if *offline && *osvDir != "" {
 		return fail(stderr, errors.New("--offline and --osv-dir exclude each other"))
 	}
+	if *dir == "" {
+		*dir = "."
+		if *manifest != "" {
+			var err error
+			if *dir, err = appRoot(*manifest, *eco); err != nil {
+				return fail(stderr, err)
+			}
+		}
+	}
+	e, err := findEcosystem(*eco, *dir)
+	if err == nil {
+		err = e.supports(e.guard != nil && e.private != nil)
+	}
+	if err != nil {
+		return fail(stderr, err)
+	}
+	if !e.isRoot(*dir) {
+		return fail(stderr, fmt.Errorf("%s is not the root folder of a %s app, name it with --dir", *dir, e.name))
+	}
+	if *manifest == "" {
+		*manifest = filepath.Join(*dir, filepath.FromSlash(e.manifest))
+	}
 	m, err := loadManifest(*manifest)
 	if err != nil {
 		return fail(stderr, err)
 	}
-	if *dir == "" {
-		*dir = filepath.Join(filepath.Dir(*manifest), "..", "..")
-	}
-	if _, err := os.Stat(filepath.Join(*dir, "go.mod")); err != nil {
-		return fail(stderr, fmt.Errorf("%s is not the root folder of the app, name it with --dir: %w", *dir, err))
-	}
-	private, err := goPrivate(*dir)
+	private, err := e.private(*dir)
 	if err != nil {
 		return fail(stderr, err)
 	}
-	res, err := checkEntries(m, private, *osvDir, *offline)
+	res, err := checkEntries(m, e, private, *osvDir, *offline)
 	if err != nil {
 		return fail(stderr, err)
 	}
-	if res.Unlisted, res.KeptUnused, err = unlistedModules(*dir, m.Kept); err != nil {
+	var kept []Kept
+	for _, k := range m.Kept {
+		if k.Ecosystem == e.name {
+			kept = append(kept, k)
+		}
+	}
+	if res.Unlisted, res.KeptUnused, err = e.guard(*dir, kept); err != nil {
 		return fail(stderr, err)
 	}
 	if code := writeJSON(stdout, stderr, res); code != 0 {
@@ -72,19 +94,19 @@ func runCheck(args []string, stdout, stderr io.Writer) int {
 	return 0
 }
 
-func checkEntries(m *Manifest, private, osvDir string, offline bool) (*CheckResult, error) {
+func checkEntries(m *Manifest, eco *ecosystem, private func(module string) bool, osvDir string, offline bool) (*CheckResult, error) {
 	res := &CheckResult{Entries: []CheckEntry{}}
 	for _, e := range m.Entries {
 		out := CheckEntry{Module: e.Module, Version: e.Version, Mode: e.Mode}
 		switch {
-		case e.Ecosystem != "go":
-			out.Skipped = "unsupported ecosystem"
-		case isPrivate(e.Module, private):
+		case e.Ecosystem != eco.name:
+			out.Skipped = "other ecosystem"
+		case private(e.Module):
 			out.Skipped = "private module"
 		case offline:
 			out.Skipped = "offline"
 		default:
-			advisories, err := lookupAdvisories(osvDir, e.Module, e.Version)
+			advisories, err := lookupAdvisories(eco.osvName, osvDir, e.Module, e.Version)
 			if err != nil {
 				return nil, fmt.Errorf("advisories for %s: %w", e.Module, err)
 			}

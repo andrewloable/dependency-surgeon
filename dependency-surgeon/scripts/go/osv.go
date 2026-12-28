@@ -35,15 +35,15 @@ type Advisory struct {
 }
 
 // lookupAdvisories returns the advisories for a module at a version, from the saved files in
-// osvDir when it is given, otherwise from the network. The caller must have checked
-// isPrivate: what is passed here is sent to a public service.
-func lookupAdvisories(osvDir, module, version string) ([]Advisory, error) {
+// osvDir when it is given, otherwise from the network. osvName is the ecosystem as the service
+// calls it. The caller must have checked that the module is not private: what is passed here is sent to a public service.
+func lookupAdvisories(osvName, osvDir, module, version string) ([]Advisory, error) {
 	var data []byte
 	var err error
 	if osvDir != "" {
 		data, err = readOSVDir(osvDir, module, version)
 	} else {
-		data, err = queryOSV(osvBaseURL, module, version)
+		data, err = queryOSV(osvBaseURL, osvName, module, version)
 	}
 	if err != nil {
 		return nil, err
@@ -52,10 +52,10 @@ func lookupAdvisories(osvDir, module, version string) ([]Advisory, error) {
 }
 
 // queryOSV asks the OSV service and returns {"vulns": [...]} with the items of all pages.
-func queryOSV(baseURL, module, version string) ([]byte, error) {
+func queryOSV(baseURL, osvName, module, version string) ([]byte, error) {
 	client := http.Client{Timeout: 20 * time.Second}
 	body := map[string]any{
-		"package": map[string]string{"name": module, "ecosystem": "Go"},
+		"package": map[string]string{"name": module, "ecosystem": osvName},
 		"version": version,
 	}
 	all := []json.RawMessage{}
@@ -239,17 +239,23 @@ func goPrivate(dir string) (string, error) {
 	return strings.TrimSpace(string(out)), err
 }
 
+// privateGoModules returns a function that tells which modules are private in dir.
+func privateGoModules(dir string) (func(module string) bool, error) {
+	patterns, err := goPrivate(dir)
+	return func(module string) bool { return isPrivate(module, patterns) }, err
+}
+
 // addAdvisories fills in the advisories of every module that is not private.
-func addAdvisories(dir, osvDir string, res *ScanResult, stderr io.Writer) error {
-	private, err := goPrivate(dir)
+func addAdvisories(eco *ecosystem, dir, osvDir string, res *ScanResult, stderr io.Writer) error {
+	private, err := eco.private(dir)
 	if err != nil {
 		return err
 	}
 	for _, d := range res.Dependencies {
-		if isPrivate(d.Module, private) {
+		if private(d.Module) {
 			continue
 		}
-		advisories, err := lookupAdvisories(osvDir, d.Module, d.Version)
+		advisories, err := lookupAdvisories(eco.osvName, osvDir, d.Module, d.Version)
 		if err != nil {
 			if osvDir != "" {
 				return err
@@ -259,6 +265,10 @@ func addAdvisories(dir, osvDir string, res *ScanResult, stderr io.Writer) error 
 		}
 		for i := range advisories {
 			advisories[i].Status = scanStatus(advisories[i], d.PackagesInBuild, res.dead)
+			// Only Go advisories always name functions when they are known.
+			if eco.name != "go" && len(advisories[i].Imports) == 0 && d.Used {
+				advisories[i].Status = "affected"
+			}
 		}
 		d.Advisories = advisories
 	}

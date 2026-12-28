@@ -1,0 +1,18 @@
+{
+  "vulns": [
+    {
+      "id": "GO-9999-0001",
+      "aliases": [],
+      "summary": "Panic on empty input in ParseSize",
+      "affected": [
+        {
+          "package": {"name": "example.com/parselib", "ecosystem": "Go"},
+          "ranges": [{"type": "SEMVER", "events": [{"introduced": "0"}, {"fixed": "1.0.1"}]}],
+          "ecosystem_specific": {
+            "imports": [{"path": "example.com/parselib", "symbols": ["ParseSize"]}]
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -13,7 +13,9 @@ derived from a library is security-checked. Go comes first; JS/TS, Rust and .NET
 | Ecosystem | Go modules first; JS/TS, Rust and .NET later (see "Later ecosystems") |
 | Aim | Remove as many dependencies as possible; keeping one needs a stated reason |
 | Security | Every piece of code derived from a library is security-checked, every time |
-| Packaging | Bare skill folder (`SKILL.md` plus `scripts/`) in the open Agent Skills format, copied into the agent's skills folder |
+| Packaging | Skill folder (`SKILL.md` plus `scripts/`) in the open Agent Skills format, placed by an installer (`setup.sh`, `setup.ps1`) |
+| Modes | Remove dependencies; audit only (read-only); check upstream fixes |
+| Record | Every run writes `dependency-surgeon-report.md`; a CI guard fails when an unlisted dependency appears |
 | Agents | Any AI coding agent: Claude Code, OpenAI Codex, Gemini CLI and others (see "Agent compatibility") |
 | Division of work | Scripts find the facts; the agent does the cutting |
 | Call sites without tests | Write characterization tests against the original library first |
@@ -60,21 +62,33 @@ Reachability comes from existing tools, not from a slicer written for this proje
 
 ## Workflow the skill follows
 
+The skill has three modes:
+
+- **Remove dependencies**: steps 1 to 8, with step 9 first when a manifest exists.
+- **Audit only**: steps 1 to 5 without changing any file of the app. It shows the scan
+  table, the license and complexity verdicts, the proposed rung for every dependency and the
+  test coverage of the call sites, and writes only the report file.
+- **Check upstream fixes**: step 9 alone.
+
 ### 1. Preflight
 
+- Confirm with the developer that this is an app they own or are authorized to modify.
 - The working tree must be clean; if not, stop and say so. The skill never commits or pushes.
 - Record the baseline: `go build ./...`, `go vet ./...`, `go test ./... -count=1` must all
   pass. If the baseline is red, stop.
 - Record module count (`go list -m all`) and binary size for each `main` package.
 - Read the app's own license from its `LICENSE` file. If there is none, ask the developer.
 - Ask the developer which `GOOS/GOARCH` targets the app ships for (default: the current one).
-- Run `govulncheck ./...` now, while it can still see every module, and save the result.
+- Ask for permission before any advisory lookup: may the names and versions of public modules
+  go to `api.osv.dev` and `vuln.go.dev`? Without a yes nothing is looked up: `govulncheck` is
+  not run, `surgeon` runs with `--offline`, and the report says advisories were not checked.
+- With that permission, run `govulncheck ./...` now, while it can still see every module, and save the result.
 - If `internal/thirdparty/manifest.json` already exists, run the upstream fix check (step 9)
   on it before anything else. Earlier derived code is re-checked on every run.
 
 ### 2. Scan
 
-`scripts/go/surgeon scan` writes one JSON record per direct dependency:
+`scripts/go/surgeon scan` writes one JSON record per third-party module, direct or not:
 
 - whether the app uses it at all (unused ones are simply removed);
 - known advisories for the pinned version, and whether they touch symbols the app reaches;
@@ -121,6 +135,8 @@ The aim is to remove it; the rungs only differ in how.
    assembly or `//go:linkname`; or when it is security-sensitive and fixed often (crypto,
    TLS, auth, parsers of untrusted input), where losing upstream fixes can cost more than
    the supply-chain risk removed. The skill shows both risks and the numbers, and asks.
+   A dependency that stays is written to the manifest's `kept` list with the reason, and is
+   locked down (step 8).
 
 A version with a known advisory that touches reachable code is never copied as it is: the
 skill moves to the fixed version first, or asks.
@@ -212,10 +228,20 @@ reason that is stored in the manifest.
   settled, and which upstream fixes have been applied since. For a reimplemented dependency
   it records the module and version that was replaced. This file is the input of the
   upstream fix check (step 9).
+- The manifest's `kept` list: every third-party module that stays, with the reason and the
+  date. It is the allow-list of the dependency guard (step 9).
+- **Lock down what stays.** For the kept dependencies the skill checks, and proposes fixes
+  for, the settings that keep unreviewed code out: the lockfile is committed and the build
+  installs strictly from it; checksums are verified against the public checksum database;
+  the vulnerability scanner and `surgeon check` run in CI; dependency updates are reviewed
+  by a person and never merged automatically. The skill asks before it edits any CI file.
 - Final report: third-party modules before and after, and the reason for each one that
   remains; per dependency, the verdict and why; the security findings; third-party lines before
   and after; binary size before and after; tests added; every question asked and the answer
-  given.
+  given; the lock-down findings.
+- The report is written to `dependency-surgeon-report.md` in the app's root on every run, in
+  every mode, replacing the previous one, with the date and the skill version. A summary is
+  shown in the conversation.
 - Changes are left in the working tree for the developer to review and commit.
 
 ### 9. Upstream fix check (at the start of every run, and on demand)
@@ -248,12 +274,25 @@ touch code that survived in the slice?
    the upstream version the fix came from.
 
 `surgeon check` exits non-zero when anything is affected, so it can also run in CI or on a
-schedule without the agent. Only public module paths and versions are sent to OSV.
+schedule without the agent. Only public module paths and versions are sent to OSV. With
+`--offline` it looks nothing up and runs only the dependency guard.
+
+**Dependency guard.** The same command stops removed dependencies from coming back. It lists
+as `unlisted` every third-party module the app reaches without going through a module on the
+manifest's `kept` list, and exits non-zero when there is one. A kept module's own
+dependencies are covered by it and need no entry. Adding a dependency then means adding it
+to `kept` with a reason, which a reviewer sees in the diff.
 
 ## Repository layout
 
 ```
-dependency-surgeon/
+setup.sh, setup.ps1     the installer (macOS and Linux / Windows)
+CHANGELOG.md            what changed in each version
+.gitattributes          LF line endings everywhere; CRLF would break setup.sh on Windows
+tests/
+  test-setup.sh, test-setup.ps1      installer tests, run against a fake home folder
+dependency-surgeon/     the skill folder: this is what gets installed
+  VERSION               the skill version (semantic versioning), starts at 0.1.0
   SKILL.md              the workflow above, in language-neutral terms; thresholds at the top
   references/
     licenses.md         the license table and the wording of each question
@@ -263,8 +302,7 @@ dependency-surgeon/
   scripts/
     go/
       go.mod
-      main.go           "surgeon scan", "surgeon unused" and "surgeon check"
-      main_test.go
+      *.go              "surgeon scan", "unused", "symbols" and "check", with their tests
 testdata/
   app-vulnerable/       library version with a saved advisory on a function the app uses
   app-weak-reimpl/      tiny library that validates its input; a reimplementation that
@@ -304,9 +342,14 @@ Where the folder goes (paths as documented by each agent in December 2026; they 
 |---|---|---|
 | Claude Code | `.claude/skills/` | `~/.claude/skills/` |
 | OpenAI Codex | `.agents/skills/` | `~/.agents/skills/` |
-| Gemini CLI | `.gemini/skills/` or `.agents/skills/` | `~/.gemini/skills/` or `~/.agents/skills/` |
+| Gemini CLI | `.agents/skills/` | `~/.agents/skills/` |
+| Cursor | `.agents/skills/` | `~/.agents/skills/` |
+| OpenCode | `.agents/skills/` | `~/.agents/skills/` |
 | Another agent with skill support | its skills folder | its user skills folder |
 | An agent without skill support | any folder, for example `.agents/skills/`, plus a pointer in the project's agent instruction file | not applicable |
+
+Several of these agents also read a folder of their own. The installer uses only the shared
+one, because a second copy can show up as a duplicate skill. No agent needs an entry file.
 
 The pointer for the last row is two lines in the file the agent reads at start (for many
 agents `AGENTS.md`): when asked to remove dependencies or to check copied code for security
@@ -314,19 +357,50 @@ fixes, read `<folder>/dependency-surgeon/SKILL.md` and follow it.
 
 A chat-only model with no access to files or a shell cannot run the skill.
 
+### The installer
+
+The repository is cloned once (for example to `~/.dependency-surgeon`) and `setup.sh`, or
+`setup.ps1` on Windows, places the inner `dependency-surgeon/` folder for each agent.
+
+| Option | Effect |
+|---|---|
+| `--global` (default) | Install for the current user: a link (or a copy) in `~/.claude/skills/` and `~/.agents/skills/` |
+| `--project` | Install into the git project in the current folder: a real copy in `.agents/skills/dependency-surgeon`, to be committed so teammates get it, and a link to it (or a copy) in `.claude/skills/` |
+| `--host LIST` | Comma list of `claude`, `codex`, `gemini`, `cursor`, `opencode`, `other`. Default: all but `other` |
+| `--copy` | Copy instead of linking (always on Windows) |
+| `--upgrade` | `git pull --ff-only` in the clone, show old and new version, then place again |
+| `--name NAME` | Install under another folder name |
+| `--force` | Replace a target folder that is not a dependency-surgeon install |
+
+Rules the installer keeps:
+
+- The name must be one plain path segment (letters, digits, dot, dash, underscore, no dot at
+  the start or the end). Anything else is refused, because the target folder is deleted and
+  recreated, and Windows drops a dot at the end.
+- All targets are checked before the first write.
+- A target that contains the source of the install is refused, also with `--force`.
+- A target that exists and is not a dependency-surgeon install (no `SKILL.md` with
+  `name: dependency-surgeon`) is left alone and the installer exits with code 3, unless
+  `--force` is given.
+- `--project` works only in a git project, never commits, and prints the `git add` line.
+- The host `other` adds a short pointer to `AGENTS.md`, once.
+- Running it twice changes nothing the second time.
+- It installs instructions and source only. It builds nothing and downloads nothing except
+  with `--upgrade`.
+
 ## Helper commands and data formats
 
 The helper `surgeon` lives in `dependency-surgeon/scripts/go/` and uses the Go standard
 library only. It gets its facts from `go list`, from parsing source with `go/parser`, and
 from `deadcode` when that is on the PATH. All commands print JSON on standard output. Exit
-codes: 0 success, 1 `check` found affected code, 2 error.
+codes: 0 success, 1 `check` found affected code or an unlisted dependency, 2 error.
 
 | Command | Purpose |
 |---|---|
-| `surgeon scan [--dir APP] [--osv-dir DIR] [--offline]` | One record per third-party module of the app |
-| `surgeon unused --dir DIR` | Package-level types, variables and constants under DIR that nothing in the module refers to |
+| `surgeon scan [--dir APP] [--osv-dir DIR \| --offline]` | One record per third-party module of the app |
+| `surgeon unused --dir DIR [--module-root ROOT]` | Package-level types, variables and constants under DIR that nothing in the module refers to |
 | `surgeon symbols --dir DIR --import-path PATH` | Functions and methods declared under DIR, in advisory notation (`Func`, `Type.Method`) |
-| `surgeon check [--manifest FILE] [--osv-dir DIR]` | Advisories for each manifest entry, sorted by whether kept code is affected |
+| `surgeon check [--manifest FILE] [--dir APP] [--osv-dir DIR \| --offline]` | Advisories for each manifest entry, sorted by whether kept code is affected; and the dependency guard |
 
 Advisories come from `POST https://api.osv.dev/v1/query`. With `--osv-dir DIR` they are read
 from `DIR/<module path with "/" replaced by "_">@<version>.json` instead (same JSON as the
@@ -401,6 +475,10 @@ form `GO-9999-000N`.
 ```json
 {
   "version": 1,
+  "skill_version": "0.1.0",
+  "kept": [
+    {"ecosystem": "go", "module": "example.com/bigcrypto", "reason": "security-sensitive, fixed often", "date": "2026-12-28"}
+  ],
   "entries": [
     {
       "ecosystem": "go",
@@ -421,6 +499,10 @@ form `GO-9999-000N`.
   ]
 }
 ```
+
+`skill_version` is the content of the skill's `VERSION` file at the time of the last run.
+`kept` lists the third-party modules that stay, each with a reason; it may be empty. A
+module that a kept module needs is covered by it.
 
 `mode` is `vendored` or `reimplemented`. A reimplemented entry has `path` set to the file or
 folder of the replacement and an empty `packages` list.
@@ -455,7 +537,9 @@ What each one will need, as far as can be said today:
 3. **`surgeon unused`.** Check: on a fixture with the library copied in, it lists exactly the
    unreferenced types, variables and constants.
 4. **`surgeon check`.** Check: against the saved advisories in `app-fixed`, served by a local
-   test server, it reports one affected and one not affected, and exits non-zero.
+   test server, it reports one affected and one not affected, and exits non-zero. The
+   dependency guard: on `app-transitive` with an empty `kept` list it names both modules;
+   with `toplib` kept it names none.
 5. **`SKILL.md` and references.** Check: the skill-reviewer pass, and a read-through against
    this plan.
 6. **End-to-end runs on the fixtures.** Expected results:
@@ -474,8 +558,12 @@ What each one will need, as far as can be said today:
      fixed version or asks.
    - `app-weak-reimpl`: the security check flags a reimplementation that lacks the input
      validation, and the pass does not finish until it is added.
-7. **One real project.** Run on a real Go app, tune the thresholds, fix what breaks.
-8. **README.**
+   - audit-only mode on `app-mit`: no file of the app changes; the report file is written.
+   - after `app-mit` is finished, adding the dependency again makes `surgeon check` fail.
+7. **Installer.** `setup.sh`, `setup.ps1`, `VERSION`, `CHANGELOG.md`. Check: the installer
+   tests pass against a fake home folder.
+8. **One real project.** Run on a real Go app, tune the thresholds, fix what breaks.
+9. **README.**
 
 ## Defaults chosen without asking (change any of these)
 
@@ -492,7 +580,9 @@ What each one will need, as far as can be said today:
 ## Out of scope for v1
 
 - JS/TS, Rust and .NET support (planned next, see "Later ecosystems").
-- A standalone CLI or CI mode.
+- A CI mode of the whole skill. Only `surgeon check` (advisories and the dependency guard)
+  runs without an agent.
+- Sensitivity tiers and a mapping to compliance standards.
 - Automatic re-sync of copied code with every new upstream version. Only security fixes are
   looked for, and each one is applied with the developer's review.
 - Call-graph analysis written from scratch; `deadcode` is used as it is.

@@ -1,0 +1,69 @@
+// Command surgeon finds the facts the dependency-surgeon skill works from. It only reads:
+// it never changes the app.
+package main
+
+import (
+	"encoding/json"
+	"fmt"
+	"io"
+	"os"
+)
+
+const usage = `surgeon finds facts about the third-party code of a Go app. Output is JSON.
+
+Usage:
+  surgeon scan [--dir APP] [--osv-dir DIR | --offline]
+        one record per third-party module of the app
+  surgeon unused --dir DIR [--module-root ROOT]
+        types, variables and constants that nothing refers to
+  surgeon symbols --dir DIR --import-path PATH
+        functions and methods declared in a folder
+  surgeon check [--manifest FILE] [--dir APP] [--osv-dir DIR | --offline]
+        advisories for the code recorded in the manifest, and third-party modules
+        in use that the manifest does not list as kept
+
+Exit codes: 0 success, 1 check found affected code or an unlisted
+module, 2 error.
+`
+
+func main() { os.Exit(run(os.Args[1:], os.Stdout, os.Stderr)) }
+
+// run executes one command and returns the exit code.
+func run(args []string, stdout, stderr io.Writer) int {
+	if len(args) == 0 {
+		fmt.Fprint(stderr, usage)
+		return 2
+	}
+	switch args[0] {
+	case "help", "-h", "--help":
+		fmt.Fprint(stderr, usage)
+		return 0
+	case "scan":
+		return runScan(args[1:], stdout, stderr)
+	case "unused":
+		return runUnused(args[1:], stdout, stderr)
+	case "symbols":
+		return runSymbols(args[1:], stdout, stderr)
+	case "check":
+		return runCheck(args[1:], stdout, stderr)
+	}
+	fmt.Fprintf(stderr, "surgeon: unknown command %q\n\n%s", args[0], usage)
+	return 2
+}
+
+// fail reports err and returns the exit code for errors.
+func fail(stderr io.Writer, err error) int {
+	fmt.Fprintln(stderr, "surgeon:", err)
+	return 2
+}
+
+// writeJSON writes v as indented JSON and returns the exit code.
+func writeJSON(stdout, stderr io.Writer, v any) int {
+	enc := json.NewEncoder(stdout)
+	enc.SetEscapeHTML(false)
+	enc.SetIndent("", "  ")
+	if err := enc.Encode(v); err != nil {
+		return fail(stderr, err)
+	}
+	return 0
+}

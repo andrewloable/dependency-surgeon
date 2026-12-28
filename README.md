@@ -1,6 +1,6 @@
 # dependency-surgeon
 
-An agent skill that removes as many of your app's dependencies as it can.
+An AI-agent skill that removes as many of your app's dependencies as it can.
 
 Every dependency is code maintained by someone else, and every version bump can bring in code
 nobody on your project has read. dependency-surgeon works out which library code your app
@@ -8,9 +8,49 @@ really uses and replaces the dependency with the standard library, a few lines o
 code, or a small pruned copy of the library code inside your repository. What is left is
 frozen, small enough to read, and security-checked.
 
-> **Status: in development.** This README describes the design in [plan.md](plan.md). The
-> skill and its helper are not built yet. Go is supported first; JS/TS, Rust and .NET are
-> planned.
+It is a skill, not a library you import. You tell your coding agent what you want; it runs
+the loop **scan → decide → cut → verify → security-check → report**. One install wires
+**Claude Code, OpenAI Codex, Gemini CLI, Cursor and OpenCode**, and any other agent can be
+pointed at it.
+
+> **Go modules only for now.** JS/TS, Rust and .NET are planned. The design is in
+> [plan.md](plan.md); what changed in each version is in [CHANGELOG.md](CHANGELOG.md).
+
+---
+
+## Quick start (two pastes)
+
+**1. Install.** Paste this to your agent; it clones the repository and wires the skill:
+
+> Install the **dependency-surgeon** skill for me. Run
+> `git clone --depth 1 https://github.com/andrewloable/dependency-surgeon.git ~/.dependency-surgeon && ~/.dependency-surgeon/setup.sh`
+> (on Windows run `pwsh $HOME\.dependency-surgeon\setup.ps1` instead of the last command).
+> Then follow "Instructions for AI agents" in its README and tell me how to start it.
+
+**2. Use it.** Paste this to your agent, in your project:
+
+> Use the **dependency-surgeon** skill. Audit this project's dependencies first and show me
+> the table. Then remove what you can, one dependency at a time, asking me about every
+> license, size or security question, and show me the report.
+
+The agent reads `SKILL.md`, works through the dependencies, and writes
+`dependency-surgeon-report.md`.
+
+---
+
+## Prompts that work
+
+| You want | Paste this |
+|---|---|
+| **A look, no changes** | "Run dependency-surgeon in **audit only** mode on this project. Do not change anything." |
+| **Remove everything possible** | "Use dependency-surgeon to remove dependencies from this project." |
+| **One dependency** | "Use dependency-surgeon on `example.com/somelib` only." |
+| **Choose the method** | "Use dependency-surgeon on `example.com/somelib`: vendor it, do not reimplement." |
+| **Check copied code for fixes** | "Use dependency-surgeon to check for upstream security fixes." |
+| **Stop dependencies coming back** | "Add dependency-surgeon's `surgeon check` to CI so a new dependency fails the build." |
+| **Lock down what stays** | "Run dependency-surgeon's lock-down checks on the dependencies we keep." |
+
+---
 
 ## What it does
 
@@ -21,10 +61,12 @@ For each dependency the skill stops at the first of these that works:
 3. **Reimplement** the few functions the app uses, written from the documented behaviour.
 4. **Vendor a slice**: copy the imported packages into `internal/thirdparty/`, then delete
    everything unreachable, building and testing after each round.
-5. **Ask before keeping** it. Keeping a dependency is your decision, with the numbers shown.
+5. **Ask before keeping** it. Keeping a dependency is your decision, with the numbers shown,
+   and it is recorded with your reason.
 
 Around that ladder it always does the following:
 
+- **Confirms the app is yours** to modify before it starts.
 - **Checks the license before copying anything.** Permissive licenses are copied with their
   copyright and license text. Anything else (MPL, LGPL, GPL, AGPL, no license, unknown) is
   put to you to decide, and the default is to reimplement or keep, not to copy.
@@ -34,11 +76,33 @@ Around that ladder it always does the following:
   first, run against the original library, before any code moves.
 - **Security-checks all derived code**, copied or reimplemented: malicious behaviour, known
   advisories, weaknesses in the code itself, and safety checks lost through pruning.
-- **Looks for upstream security fixes later.** A manifest records what was copied and from
-  which version. The check finds advisories that touch the code you kept and ports the fixes
-  that apply.
+- **Locks down what stays.** For the dependencies you keep it checks that the lockfile is
+  committed and enforced, that checksum verification is on, that the vulnerability scanner
+  runs in CI, and that updates are not merged automatically. It asks before touching CI.
+- **Writes a report** to `dependency-surgeon-report.md` on every run.
 
 The skill never commits or pushes. It leaves a diff for you to review.
+
+### Three modes
+
+| Mode | What happens |
+|---|---|
+| **Audit only** | Read-only. Scan table, license and size verdicts, proposed method per dependency. Only the report file is written. |
+| **Remove dependencies** | The full loop above. |
+| **Check upstream fixes** | For code copied earlier: finds advisories that touch the code you kept and ports the fixes that apply. Also runs at the start of every removal run. |
+
+### Keeping dependencies out (CI guard)
+
+`surgeon check` is the helper command behind the upstream check. It needs no agent and exits
+non-zero when:
+
+- an advisory affects code that was copied into your project, or
+- the app uses a third-party module that is not on the `kept` list in
+  `internal/thirdparty/manifest.json`.
+
+Run it in CI and a dependency cannot return unnoticed: adding one means adding it to the
+`kept` list with a reason, which shows up in review. A module needed only by a kept module
+is covered by it.
 
 ## What it does not do
 
@@ -52,102 +116,90 @@ The skill never commits or pushes. It leaves a diff for you to review.
 - **It is not legal advice.** License detection is a guess from file contents, and you decide
   every case that is not plainly permissive.
 
+---
+
 ## Requirements
 
 - An AI coding agent that can read files, run shell commands, edit files and ask you
-  questions. Claude Code, OpenAI Codex, Gemini CLI and other agents that load skills in the
-  open Agent Skills format pick it up from their skills folder; any other agent can be
-  pointed at it (see Install). A chat-only model without file and shell access cannot run it.
+  questions. A chat-only model without file and shell access cannot run it.
 - Go, with the project building and its tests passing before the skill starts.
-- A clean git working tree.
+- Git, and a clean working tree.
+- On Windows, PowerShell 7 (`pwsh`) for the installer.
 - `deadcode` and `govulncheck` from the Go team (`golang.org/x/tools/cmd/deadcode`,
   `golang.org/x/vuln/cmd/govulncheck`). They run on your machine during analysis and never
   become part of your app.
 
-## Install
+## Install details
 
-The skill works with any AI coding agent. Copy the `dependency-surgeon/` folder of this
-repository into the skills folder your agent reads:
+The Quick start paste is all most people need.
 
-| Agent | In one project | For every project |
+**Run it yourself:**
+
+```bash
+# macOS / Linux: for all your projects
+git clone --depth 1 https://github.com/andrewloable/dependency-surgeon.git ~/.dependency-surgeon
+~/.dependency-surgeon/setup.sh
+
+# for one project, copied in and committed so teammates get it
+cd /path/to/your/project
+~/.dependency-surgeon/setup.sh --project
+```
+
+```powershell
+# Windows
+git clone --depth 1 https://github.com/andrewloable/dependency-surgeon.git $HOME\.dependency-surgeon
+pwsh $HOME\.dependency-surgeon\setup.ps1            # all your projects
+pwsh $HOME\.dependency-surgeon\setup.ps1 -Project   # the project in the current folder
+```
+
+**What `setup` wires, per agent:**
+
+| Agent | For all your projects | In one project (`--project`) |
 |---|---|---|
-| Claude Code | `.claude/skills/` | `~/.claude/skills/` |
-| OpenAI Codex | `.agents/skills/` | `~/.agents/skills/` |
-| Gemini CLI | `.gemini/skills/` or `.agents/skills/` | `~/.gemini/skills/` or `~/.agents/skills/` |
-| Another agent with skill support | its skills folder (see its documentation) | its user skills folder |
-| An agent without skill support | any folder, for example `.agents/skills/`, plus the pointer below | not applicable |
+| Claude Code | `~/.claude/skills/dependency-surgeon` | `.claude/skills/dependency-surgeon` |
+| OpenAI Codex | `~/.agents/skills/dependency-surgeon` | `.agents/skills/dependency-surgeon` |
+| Gemini CLI | `~/.agents/skills/dependency-surgeon` | `.agents/skills/dependency-surgeon` |
+| Cursor | `~/.agents/skills/dependency-surgeon` | `.agents/skills/dependency-surgeon` |
+| OpenCode | `~/.agents/skills/dependency-surgeon` | `.agents/skills/dependency-surgeon` |
+| Any other agent | not applicable | `--host other` adds a pointer to `AGENTS.md` |
 
 These are the locations each agent documented in December 2026; check your agent's
-documentation if the skill is not found. If you use several agents on one project,
-`.agents/skills/` is read by more than one of them.
+documentation if the skill is not found.
 
-**For an agent without skill support**, add these lines to the instruction file it reads at
-the start of a session (for many agents this is `AGENTS.md` in the project root):
+**Options:**
 
-```
-## dependency-surgeon
+| `setup.sh` | `setup.ps1` | Effect |
+|---|---|---|
+| `--project` | `-Project` | Install into the git project in the current folder |
+| `--host LIST` | `-Hosts LIST` | Only these agents: `claude`, `codex`, `gemini`, `cursor`, `opencode`, `other` |
+| `--copy` | (always) | Copy instead of linking |
+| `--upgrade` | `-Upgrade` | Pull the latest version, then install again |
+| `--name NAME` | `-Name NAME` | Install under another folder name |
+| `--force` | `-Force` | Replace a folder that is not a dependency-surgeon install |
 
-When asked to remove, reduce or vendor dependencies, or to check vendored code for security
-fixes, read .agents/skills/dependency-surgeon/SKILL.md and follow it exactly.
-```
-
-Or let your agent do it:
-
-```
-Install the dependency-surgeon skill from https://github.com/andrewloable/dependency-surgeon
-by following the "Instructions for AI agents" in its README.
-```
+The installer copies instructions and source only. It builds nothing, installs no tools,
+never commits, and refuses to replace a folder that is not its own unless you pass `--force`.
 
 ### Instructions for AI agents
 
-If you are an AI agent and a user asked you to install this skill, follow these steps in
-order. Installing only copies files. Do not run anything from this repository while
-installing.
+If you are an AI agent and a user asked you to install this skill:
 
-1. **Find the target folder.** Ask the user whether to install for this project only or
-   for every project, unless they already said. Then take the skills folder for the agent
-   you are from the table above. If you are not in the table, use the skills folder your
-   own documentation names. If you have no skill support at all, use
-   `<project root>/.agents/skills/` and do step 6b.
-
-2. **Check for an existing copy.** If the target folder already exists, stop and ask the
-   user whether to replace it. Do not overwrite or merge without an answer.
-
-3. **Get the source** into a temporary folder outside the user's project:
-
-   ```
-   git clone --depth 1 https://github.com/andrewloable/dependency-surgeon.git <temp>/dependency-surgeon-src
-   ```
-
-   If the user gave you a tag or commit to pin, check that out. If cloning fails, stop and
-   tell the user; do not fetch the files another way.
-
-4. **Check the source is complete.** These must exist in the clone:
-   `dependency-surgeon/SKILL.md`, `dependency-surgeon/references/`,
-   `dependency-surgeon/scripts/go/go.mod`. If any is missing, the skill is not released
-   yet: stop and tell the user.
-
-5. **Copy only the skill folder**, the inner `dependency-surgeon/` folder of the clone, to
-   the target. Do not copy `testdata/`, `plan.md` or anything else.
-
-   ```
-   # macOS, Linux, Git Bash
-   mkdir -p <target parent> && cp -R <temp>/dependency-surgeon-src/dependency-surgeon <target parent>/
-
-   # PowerShell
-   New-Item -ItemType Directory -Force <target parent> | Out-Null
-   Copy-Item -Recurse <temp>/dependency-surgeon-src/dependency-surgeon <target parent>/
-   ```
-
-   `<target parent>` is the skills folder chosen in step 1.
-
-6. **Verify**: `<target>/SKILL.md` exists and starts with a front matter block that has
-   `name: dependency-surgeon`.
-
-   6b. **Only if you have no skill support:** show the user the pointer lines from the
-   Install section and ask before adding them to the project's agent instruction file. Add
-   them once; do not change anything else in that file.
-
+1. **Ask** whether to install for all of the user's projects or only the current one,
+   unless they already said.
+2. **Clone** the repository if it is not there yet:
+   `git clone --depth 1 https://github.com/andrewloable/dependency-surgeon.git ~/.dependency-surgeon`.
+   If cloning fails, stop and tell the user; do not fetch the files another way.
+3. **Check the source is complete**: `~/.dependency-surgeon/dependency-surgeon/SKILL.md` and
+   `~/.dependency-surgeon/setup.sh` exist. If not, the skill is not released yet: stop and
+   say so.
+4. **Read the installer before running it.** It is a short script; confirm it does what
+   this README says.
+5. **Run the installer**: `~/.dependency-surgeon/setup.sh` (all projects), or from the
+   project root `~/.dependency-surgeon/setup.sh --project`. On Windows use
+   `pwsh $HOME\.dependency-surgeon\setup.ps1`, with `-Project` for one project. If you are
+   not one of the five agents in the table, use `--project --host other`.
+6. **If it exits with code 3**, a folder that is not a dependency-surgeon install is in the
+   way. Show the user which one and ask; do not pass `--force` on your own.
 7. **Check the tools, and ask before installing any.** The skill needs `go`, `git`,
    `deadcode` and `govulncheck` on the PATH. Report which are missing. Install the two Go
    tools only if the user agrees; it downloads from the Go module proxy:
@@ -157,83 +209,59 @@ installing.
    go install golang.org/x/vuln/cmd/govulncheck@v1.11.0
    ```
 
-8. **Clean up**: delete the temporary clone.
-
-9. **Report** to the user: where the skill was installed, which commit was installed, which
-   tools are present or missing, and that a new agent session may be needed before the
-   skill is picked up.
+8. **Report** to the user: where the skill was installed, which version
+   (`dependency-surgeon/VERSION`), which tools are present or missing, how to start it, and
+   that a new agent session may be needed before the skill is picked up.
 
 Rules for the install:
 
-- Do not commit, push, or stage anything. If the skill was installed inside the project,
-  tell the user that the skill folder is new and untracked, and let them decide whether
-  to commit or ignore it.
+- Do not commit, push, or stage anything. After a project install, show the user the
+  `git add` line the installer printed and let them decide.
 - Do not start removing dependencies as part of installing. That is a separate request.
-- Do not change any other file of the user's project or settings. The one exception is
-  the pointer of step 6b, and only with the user's agreement.
+- Do not change any other file of the user's project or settings.
 
-## Use
-
-Ask your agent to run the skill on the project, for example:
-
-```
-Use dependency-surgeon to remove dependencies from this project.
-```
-
-The skill then:
-
-1. checks that the build and tests pass, and records the starting numbers;
-2. scans the dependencies and shows a table: what is used, size, license, risks, advisories;
-3. works through the dependencies, easiest first, one at a time, asking you whenever a
-   license, the size, or a security finding needs a decision;
-4. reports modules before and after, the reason for each dependency that remains, the
-   security findings, and every question it asked with your answer.
-
-You can limit a run to dependencies you name.
-
-To check code that was copied earlier for upstream security fixes:
-
-```
-Use dependency-surgeon to check for upstream security fixes.
-```
-
-This check also runs at the start of every normal run. The helper command behind it,
-`surgeon check`, exits non-zero when copied code is affected by an advisory, so it can run in
-CI or on a schedule without the agent.
+---
 
 ## What it writes to your project
 
 | Path | Content |
 |---|---|
 | `internal/thirdparty/<module path>/` | The pruned copy of the library code, with its original license headers and license text |
-| `internal/thirdparty/manifest.json` | What was copied or reimplemented, from which version, the symbols kept, security findings and how each was settled, upstream fixes applied |
+| `internal/thirdparty/manifest.json` | What was copied or reimplemented and from which version, the symbols kept, security findings and how each was settled, upstream fixes applied, and the `kept` list of dependencies that stay, each with a reason |
 | `THIRD_PARTY_NOTICES.md` | One attribution entry per copied library |
+| `dependency-surgeon-report.md` | The report of the last run: what was done and why, numbers before and after, security and lock-down findings, every question asked and your answer |
 | Test files | Characterization tests for call sites that had no coverage |
 
 `go.mod` and `go.sum` lose the removed modules.
 
 ## Privacy
 
-The advisory lookup sends the module path and version of each dependency to the public OSV
-database (`api.osv.dev`). Modules matched by your `GOPRIVATE` setting are never sent. No
-source code leaves your machine.
+The skill asks you before it looks up advisories. The lookup sends the module path and
+version of each dependency to the public OSV database (`api.osv.dev`), and `govulncheck`
+asks `vuln.go.dev`. Modules matched by your `GOPRIVATE` setting are never sent. Without your
+permission nothing is looked up and the report says so. No source code leaves your machine.
+The dependency guard works locally.
 
 ## Repository layout
 
 ```
-dependency-surgeon/     the skill: SKILL.md, references/, scripts/go/ (the "surgeon" helper)
+setup.sh, setup.ps1     the installer
+dependency-surgeon/     the skill: SKILL.md, VERSION, references/, scripts/go/ (the "surgeon" helper)
+tests/                  installer tests
 testdata/               small Go apps with local fake libraries, used to test the skill
+CHANGELOG.md            what changed in each version
 plan.md                 the design
 ```
 
 ## Development
 
-The helper is a Go program with no dependencies outside the standard library. Its tests need
-no network:
+The helper is a Go program with no dependencies outside the standard library. Its tests, and
+the installer tests, need no network and never touch your real home folder:
 
 ```
-cd dependency-surgeon/scripts/go
-go test ./...
+cd dependency-surgeon/scripts/go && go test ./...
+bash tests/test-setup.sh
+pwsh tests/test-setup.ps1
 ```
 
 ## License

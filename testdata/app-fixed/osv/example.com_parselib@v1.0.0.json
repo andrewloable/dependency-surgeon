@@ -1,0 +1,43 @@
+{
+  "vulns": [
+    {
+      "id": "GHSA-0000-0000-0001",
+      "aliases": ["GO-9999-0001"],
+      "summary": "Panic on empty input in ParseSize",
+      "affected": [
+        {
+          "package": {"name": "example.com/parselib", "ecosystem": "Go"},
+          "ranges": [{"type": "SEMVER", "events": [{"introduced": "0"}, {"fixed": "1.0.1"}]}]
+        }
+      ]
+    },
+    {
+      "id": "GO-9999-0001",
+      "aliases": ["GHSA-0000-0000-0001"],
+      "summary": "Panic on empty input in ParseSize",
+      "affected": [
+        {
+          "package": {"name": "example.com/parselib", "ecosystem": "Go"},
+          "ranges": [{"type": "SEMVER", "events": [{"introduced": "0"}, {"fixed": "1.0.1"}]}],
+          "ecosystem_specific": {
+            "imports": [{"path": "example.com/parselib", "symbols": ["ParseSize"]}]
+          }
+        }
+      ]
+    },
+    {
+      "id": "GO-9999-0002",
+      "aliases": [],
+      "summary": "Panic on empty input in ParseDuration",
+      "affected": [
+        {
+          "package": {"name": "example.com/parselib", "ecosystem": "Go"},
+          "ranges": [{"type": "SEMVER", "events": [{"introduced": "0"}, {"fixed": "1.0.1"}]}],
+          "ecosystem_specific": {
+            "imports": [{"path": "example.com/parselib", "symbols": ["ParseDuration"]}]
+          }
+        }
+      ]
+    }
+  ]
+}

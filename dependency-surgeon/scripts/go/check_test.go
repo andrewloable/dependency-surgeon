@@ -1,0 +1,125 @@
+package main
+
+import (
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+// check runs "surgeon check", expects the exit code and returns the result and JSON text.
+func check(t *testing.T, wantCode int, args ...string) (*CheckResult, string) {
+	t.Helper()
+	text, _ := surgeon(t, wantCode, append([]string{"check"}, args...)...)
+	res := new(CheckResult)
+	if err := json.Unmarshal([]byte(text), res); err != nil {
+		t.Fatal(err)
+	}
+	return res, text
+}
+
+// parselibManifest returns the manifest of app-fixed with one replacement made in it.
+func parselibManifest(t *testing.T, old, new string) string {
+	t.Helper()
+	data, err := os.ReadFile(fixture(t, "app-fixed/app/internal/thirdparty/manifest.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(data), old) {
+		t.Fatalf("the manifest does not contain %q", old)
+	}
+	return manifestFile(t, strings.Replace(string(data), old, new, 1))
+}
+
+// statuses returns the status of each advisory of the only entry, by advisory id.
+func statuses(t *testing.T, res *CheckResult) map[string]string {
+	t.Helper()
+	if len(res.Entries) != 1 || res.Entries[0].Advisories == nil {
+		t.Fatalf("want one entry with advisories, got %+v", res.Entries)
+	}
+	got := map[string]string{}
+	for _, a := range *res.Entries[0].Advisories {
+		got[a.ID] = a.Status
+	}
+	return got
+}
+
+func TestCheckAppFixed(t *testing.T) {
+	res, _ := check(t, 1, "--manifest", fixture(t, "app-fixed/app/internal/thirdparty/manifest.json"),
+		"--osv-dir", fixture(t, "app-fixed/osv"))
+	equal(t, "affected", res.Affected, 1)
+	equal(t, "statuses", statuses(t, res), map[string]string{"GO-9999-0001": "affected", "GO-9999-0002": "not_affected"})
+}
+
+func TestCheckFixedLocally(t *testing.T) { checkFixedLocally(t, "GO-9999-0001") }
+
+func TestCheckFixedLocallyByAlias(t *testing.T) { checkFixedLocally(t, "GHSA-0000-0000-0001") }
+
+func checkFixedLocally(t *testing.T, id string) {
+	t.Helper()
+	manifest := parselibManifest(t, `"applied_fixes": []`,
+		`"applied_fixes": [{"advisory": "`+id+`", "from_version": "v1.0.1", "date": "2026-12-28"}]`)
+	res, _ := check(t, 0, "--manifest", manifest, "--dir", fixture(t, "app-fixed/app"), "--osv-dir", fixture(t, "app-fixed/osv"))
+	equal(t, "affected", res.Affected, 0)
+	equal(t, "statuses", statuses(t, res), map[string]string{"GO-9999-0001": "fixed_locally", "GO-9999-0002": "not_affected"})
+}
+
+func TestCheckReimplemented(t *testing.T) {
+	manifest := manifestFile(t, `{"version": 1, "entries": [{"ecosystem": "go", "module": "example.com/parselib",
+		"version": "v1.0.0", "mode": "reimplemented", "path": "size.go", "packages": []}]}`)
+	res, _ := check(t, 0, "--manifest", manifest, "--dir", fixture(t, "app-fixed/app"), "--osv-dir", fixture(t, "app-fixed/osv"))
+	equal(t, "check_by_hand", res.CheckByHand, 2)
+	equal(t, "statuses", statuses(t, res), map[string]string{"GO-9999-0001": "check_by_hand", "GO-9999-0002": "check_by_hand"})
+}
+
+func TestCheckWholePackageAdvisory(t *testing.T) {
+	osvDir := t.TempDir()
+	write(t, `{"vulns": [{"id": "GO-9999-0004", "affected": [{"package": {"name": "example.com/parselib"},
+		"ecosystem_specific": {"imports": [{"path": "example.com/parselib"}]}}]}]}`,
+		osvDir, "example.com_parselib@v1.0.0.json")
+	res, _ := check(t, 1, "--manifest", parselibManifest(t, "", ""), "--dir", fixture(t, "app-fixed/app"), "--osv-dir", osvDir)
+	equal(t, "statuses", statuses(t, res), map[string]string{"GO-9999-0004": "affected"})
+}
+
+func TestCheckNoAdvisories(t *testing.T) {
+	_, text := check(t, 0, "--manifest", parselibManifest(t, "", ""), "--dir", fixture(t, "app-fixed/app"), "--osv-dir", t.TempDir())
+	contains(t, text, `"advisories": []`)
+}
+
+func TestCheckUnsupportedEcosystem(t *testing.T) {
+	manifest := parselibManifest(t, `"ecosystem": "go"`, `"ecosystem": "npm"`)
+	res, text := check(t, 0, "--manifest", manifest, "--dir", fixture(t, "app-fixed/app"), "--osv-dir", fixture(t, "app-fixed/osv"))
+	equal(t, "skipped", res.Entries[0].Skipped, "unsupported ecosystem")
+	equal(t, "has advisories", strings.Contains(text, `"advisories"`), false)
+}
+
+func TestCheckPrivateModule(t *testing.T) {
+	t.Setenv("GOPRIVATE", "example.com/parselib")
+	seen := osvServer(t, "{}")
+	res, _ := check(t, 0, "--manifest", parselibManifest(t, "", ""), "--dir", fixture(t, "app-fixed/app"))
+	equal(t, "skipped", res.Entries[0].Skipped, "private module")
+	equal(t, "requests", len(*seen), 0)
+}
+
+func TestCheckMissingManifest(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "nothing.json")
+	_, errOut := surgeon(t, 2, "check", "--manifest", file)
+	contains(t, errOut, "nothing.json")
+}
+
+func TestCheckNetworkFailure(t *testing.T) {
+	t.Setenv("GOPRIVATE", "")
+	osvServer(t)
+	surgeon(t, 2, "check", "--manifest", parselibManifest(t, "", ""), "--dir", fixture(t, "app-fixed/app"))
+}
+
+func TestCheckOffline(t *testing.T) {
+	// A lookup would fail: the proxy does not exist.
+	t.Setenv("HTTPS_PROXY", "http://127.0.0.1:1")
+	args := []string{"--manifest", parselibManifest(t, "", ""), "--dir", fixture(t, "app-fixed/app"), "--offline"}
+	res, text := check(t, 0, args...)
+	equal(t, "skipped", res.Entries[0].Skipped, "offline")
+	equal(t, "has advisories", strings.Contains(text, `"advisories"`), false)
+	surgeon(t, 2, append([]string{"check", "--osv-dir", t.TempDir()}, args...)...)
+}

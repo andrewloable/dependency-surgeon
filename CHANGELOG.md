@@ -3,7 +3,7 @@
 All notable changes to this skill. Versions follow [Semantic Versioning](https://semver.org/);
 the current version is in `dependency-surgeon/VERSION`.
 
-## [Unreleased]
+## [0.2.1] - 2026-12-28
 
 ### Fixed
 

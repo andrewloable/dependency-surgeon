@@ -30,6 +30,7 @@ jobs:
   test:
     needs: version
     strategy:
+      fail-fast: false # one run shows the failures of all systems
       matrix:
         os: [ubuntu-latest, macos-latest, windows-latest]
     runs-on: ${{ matrix.os }}

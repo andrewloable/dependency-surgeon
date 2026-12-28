@@ -3,6 +3,13 @@
 All notable changes to this skill. Versions follow [Semantic Versioning](https://semver.org/);
 the current version is in `dependency-surgeon/VERSION`.
 
+## [Unreleased]
+
+### Fixed
+
+- .NET: for a NuGet package restored from a local folder, the skill now asks whether the package is public.
+  Before, it was recorded as private, and its advisories were never looked up.
+
 ## [0.2.0] - 2026-12-28
 
 ### Added

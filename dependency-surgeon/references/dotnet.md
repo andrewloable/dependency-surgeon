@@ -320,9 +320,15 @@ where the source came from:
 }
 ```
 
-`origin` is `public` when `source` in `<dir>/.nupkg.metadata` is `https://api.nuget.org/v3/index.json`;
-otherwise it is `private`. A private name is never sent anywhere. Without the field an online
-`surgeon check` cannot look the entry up, and ends with exit code 2.
+`origin` depends on `source` in `<dir>/.nupkg.metadata`:
+
+- `https://api.nuget.org/v3/index.json`: `public`.
+- A local folder, such as an offline feed: the folder does not say where the package comes from. Ask the
+  developer whether it is a public package from nuget.org, and record `public` or `private` as they answer.
+- Any other address, or no such file: `private`.
+
+A private name is never sent anywhere. Without the field an online `surgeon check` cannot look the entry
+up, and ends with exit code 2.
 
 For a dependency that was replaced (Path B), `mode` is `reimplemented`, `path` is the file or
 folder of the replacement, and `packages` is `[]`. When the file exists, add items to its lists,

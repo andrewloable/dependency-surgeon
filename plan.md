@@ -4,13 +4,14 @@ An agent skill that removes as many of an app's dependencies as it can. It works
 library code the app really uses and replaces the dependency with the standard library, a few
 lines of the app's own code, or a pruned copy of that library code, as far as the license and
 the size of the job allow. Every change is checked against the test suite, and all code
-derived from a library is security-checked. Go comes first; JS/TS, Rust and .NET follow.
+derived from a library is security-checked. It works on Go (since 0.1.0) and on JS/TS, .NET and Rust
+(since 0.2.0).
 
 ## Decisions taken
 
 | Question | Decision |
 |---|---|
-| Ecosystem | Go modules first; then JS/TS, .NET and Rust (see "More ecosystems") |
+| Ecosystem | Go modules, then JS/TS, .NET and Rust; all four are built (see "More ecosystems") |
 | Aim | Remove as many dependencies as possible; keeping one needs a stated reason |
 | Security | Every piece of code derived from a library is security-checked, every time |
 | Packaging | Skill folder (`SKILL.md` plus `scripts/`) in the open Agent Skills format, placed by an installer (`setup.sh`, `setup.ps1`) |
@@ -291,14 +292,23 @@ CHANGELOG.md            what changed in each version
 .gitattributes          LF line endings everywhere; CRLF would break setup.sh on Windows
 tests/
   test-setup.sh, test-setup.ps1      installer tests, run against a fake home folder
+  test-build-helper.sh               tests of the build script
+  test-fixtures.sh                   runs the tests of every fixture app, in a copy
+tools/
+  build-helper.sh       builds the helper for six platforms, with SHA256SUMS
+  release-notes.sh      refuses a tag that is not the version; prints the release notes
+.github/workflows/
+  release.yml           tests and publishes when a version tag is pushed
 dependency-surgeon/     the skill folder: this is what gets installed
-  VERSION               the skill version (semantic versioning), starts at 0.1.0
+  VERSION               the skill version (semantic versioning)
   SKILL.md              the workflow above, in language-neutral terms; thresholds at the top
   references/
     licenses.md         the license table and the wording of each question
     security-check.md   the step 7 checklist
     go.md               Go commands for each step, and the Go pitfalls: init side
                         effects, build tags, reflect, cgo, linkname, embed
+    js.md, dotnet.md, rust.md        the same for the other ecosystems
+    helper.md           where the agent finds the helper, and how CI gets it
   scripts/
     go/
       go.mod
@@ -316,10 +326,12 @@ testdata/
   app-suspicious/       library whose used function also makes a network call
   app-fixed/            copied slice + manifest; library v1.0.0 and fixed v1.0.1;
                         saved advisories: one on a kept symbol, one on a pruned symbol
+  npm/, nuget/, cargo/  the fixtures of the other ecosystems, each with a README.md
 README.md               install and usage
 ```
 
-Fixtures use `replace` directives pointing at local folders, so the tests need no network.
+The Go fixtures use `replace` directives pointing at local folders, so the tests need no network. For the
+others see "Fixtures without a network".
 
 ## Agent compatibility
 
@@ -371,6 +383,7 @@ The repository is cloned once (for example to `~/.dependency-surgeon`) and `setu
 | `--upgrade` | `git pull --ff-only` in the clone, show old and new version, then place again |
 | `--name NAME` | Install under another folder name |
 | `--force` | Replace a target folder that is not a dependency-surgeon install |
+| `--helper MODE` | Get the helper program into `bin/` of the clone: `none` (default), `build` or `download` (see "Getting the helper") |
 
 Rules the installer keeps:
 
@@ -385,22 +398,26 @@ Rules the installer keeps:
 - `--project` works only in a git project, never commits, and prints the `git add` line.
 - The host `other` adds a short pointer to `AGENTS.md`, once.
 - Running it twice changes nothing the second time.
-- It installs instructions and source only. It builds nothing and downloads nothing except
-  with `--upgrade`.
+- By default it installs instructions and source only. It uses the network only with `--upgrade` and
+  `--helper download`, and builds only with `--helper build`.
+- Folders are compared as folders, not by name, because one folder can have two names.
+- When the helper is refused or cannot be built, the skill stays installed and the exit code is 4.
 
 ## Helper commands and data formats
 
 The helper `surgeon` lives in `dependency-surgeon/scripts/go/` and uses the Go standard
 library only. It gets its facts from `go list`, from parsing source with `go/parser`, and
 from `deadcode` when that is on the PATH. All commands print JSON on standard output. Exit
-codes: 0 success, 1 `check` found affected code or an unlisted dependency, 2 error.
+codes: 0 success, 1 `check` found affected code or an unlisted dependency, 2 error, or an entry that
+`check` could not look up because its origin is missing.
 
 | Command | Purpose |
 |---|---|
-| `surgeon scan [--dir APP] [--osv-dir DIR \| --offline]` | One record per third-party module of the app |
-| `surgeon unused --dir DIR [--module-root ROOT]` | Package-level types, variables and constants under DIR that nothing in the module refers to |
-| `surgeon symbols --dir DIR --import-path PATH` | Functions and methods declared under DIR, in advisory notation (`Func`, `Type.Method`) |
-| `surgeon check [--manifest FILE] [--dir APP] [--osv-dir DIR \| --offline]` | Advisories for each manifest entry, sorted by whether kept code is affected; and the dependency guard |
+| `surgeon scan [--ecosystem NAME] [--dir APP] [--packages-dir DIR] [--osv-dir DIR \| --offline]` | One record per third-party module of the app |
+| `surgeon unused [--ecosystem NAME] --dir DIR [--module-root ROOT]` | Package-level types, variables and constants under DIR that nothing in the module refers to |
+| `surgeon symbols [--ecosystem NAME] --dir DIR --import-path PATH` | Functions and methods declared under DIR, in advisory notation (`Func`, `Type.Method`) |
+| `surgeon check [--ecosystem NAME] [--manifest FILE] [--dir APP] [--packages-dir DIR] [--osv-dir DIR \| --offline]` | Advisories for each manifest entry, sorted by whether kept code is affected; and the dependency guard |
+| `surgeon version` | The version the helper was built for; `dev` for a plain `go build` |
 
 Advisories come from `POST https://api.osv.dev/v1/query`. With `--osv-dir DIR` they are read
 from `DIR/<module path with "/" replaced by "_">@<version>.json` instead (same JSON as the
@@ -509,9 +526,9 @@ folder of the replacement and an empty `packages` list.
 
 ## More ecosystems: JS/TS, .NET and Rust
 
-Go is built. JS/TS (npm), .NET (NuGet) and Rust (cargo) follow, in that order. The workflow
-of nine steps, the license table, the security checklist and the manifest stay as they are.
-What is added per ecosystem is a reference file, fixtures, and support in the helper.
+JS/TS (npm), .NET (NuGet) and Rust (cargo) were built after Go, in that order, for version 0.2.0. The
+workflow of nine steps, the license table and the security checklist are the same for all. The manifest
+has one more field, `origin`. What each ecosystem adds is a reference file, fixtures, and support in the helper.
 
 ### Decisions
 
@@ -539,11 +556,11 @@ What is added per ecosystem is a reference file, fixtures, and support in the he
 |---|---|---|---|---|
 | `ecosystem` value | `go` | `npm` | `nuget` | `cargo` |
 | Advisory database name (OSV) | `Go` | `npm` | `NuGet` | `crates.io` |
-| Project file (detection) | `go.mod` | `package.json` | `*.csproj` or `*.sln` | `Cargo.toml` |
+| Project file (detection) | `go.mod` | `package.json` | `*.csproj`, `*.sln` or `*.slnx` | `Cargo.toml` |
 | Dependency graph read from | `go list` | `package-lock.json` (version 2 or 3) | `packages.lock.json` | `Cargo.lock` |
 | Source of a dependency is in | the module cache | `node_modules/<name>` | the global packages folder, `<id>/<version>/` | the folder `cargo metadata` names |
 | Third-party means | not the main module | a lockfile entry under `node_modules/` that is not a link into the project | a lock file entry whose type is not `Project` | a `Cargo.lock` package with a `source` line |
-| Never sent to the advisory service | matches `GOPRIVATE` | `resolved` does not start with `https://registry.npmjs.org/` | `.nupkg.metadata` names a source other than `https://api.nuget.org/v3/index.json`, or is missing | `source` is not `registry+https://github.com/rust-lang/crates.io-index` |
+| Never sent to the advisory service | matches `GOPRIVATE` | `resolved` does not start with `https://registry.npmjs.org/` | `.nupkg.metadata` names a source other than `https://api.nuget.org/v3/index.json`, or is missing; with a local folder as source the origin is unknown | `source` is not `registry+https://github.com/rust-lang/crates.io-index` |
 | Test-only dependencies | used only from tests | `dev` entries of the lockfile | none (test projects are projects) | dev-dependencies |
 | Usage found by | `go/parser` | scanning `import`, `export from`, `require`, `import()` | `using` lines matched to the package's namespaces; low confidence, confirmed by a trial build | scanning `use` and `crate_name::` paths |
 | Reachability | functions, from `deadcode` | files, along the package's import graph | none | none |
@@ -577,9 +594,18 @@ field `deadcode_available` stays for compatibility. For .NET it also has
 `usage_confidence: "low"`, because which package a `using` line belongs to cannot be read
 from source alone; the agent confirms with a trial build.
 
+Manifest entries of npm, NuGet and cargo have the field `origin`, `public` or `private`, because the
+lockfile no longer names a package after its removal:
+
+- `check` never looks up a `private` entry. When the project still has the package and its source says
+  something about the origin, that wins over a recorded `public`.
+- An entry with an unknown origin and none recorded is not looked up; `check` warns and ends with exit
+  code 2, so CI does not pass by mistake.
+- A NuGet package restored from a local folder, such as an offline feed, has an unknown origin: a folder
+  says nothing about where the package comes from. The scan does not look it up.
+
 Other additions to the helper:
 
-- `surgeon version` prints the version the helper was built for.
 - `--packages-dir DIR` on `scan` and `check` names the NuGet global packages folder; a
   package that is not restored there gets the flag `not_restored`.
 - `surgeon symbols` exists for Go and Rust, the two ecosystems whose advisories name
@@ -594,6 +620,18 @@ Getting the helper: the installer takes `--helper build` (needs Go) or `--helper
 does not match, and checks build provenance when the `gh` program is installed). It does
 neither by default. `references/helper.md` tells the agent where to look for the helper and
 never to download one itself.
+
+### Releases
+
+- `release.yml` runs only when a tag `v*` is pushed. Nothing runs on commits or pull requests.
+- The tag must equal `VERSION` and have a section in `CHANGELOG.md`; else the run stops.
+- The helper, installer, build and fixture tests then run on Linux, macOS and Windows. Each system
+  finishes, also when another fails. Only when all pass is anything published.
+- A release has the helper for Linux, macOS and Windows, each for amd64 and arm64, a file `SHA256SUMS`,
+  and a build attestation that `gh attestation verify` checks.
+- The Go version is pinned in the workflow and named in the release notes: the same source and Go version
+  give the same bytes on any system.
+- The workflow uses only actions published by GitHub, each pinned to a commit.
 
 ### What is hard, and how it is handled
 
@@ -655,7 +693,13 @@ never to download one itself.
 7. **Installer.** `setup.sh`, `setup.ps1`, `VERSION`, `CHANGELOG.md`. Check: the installer
    tests pass against a fake home folder.
 8. **One real project.** Run on a real Go app, tune the thresholds, fix what breaks.
-9. **README.**
+9. **README.** Version 0.1.0 is released after this step.
+10. **npm, NuGet, cargo**, one after the other: fixtures, helper, reference file, end-to-end runs on the
+    fixtures, review.
+11. **Ready-made helper.** Build script, release workflow, `--helper` in the installer.
+12. **Sample apps.** One small app per new ecosystem with real public packages. Large real projects in
+    these ecosystems have not been tried yet.
+13. **Release 0.2.0.** Check: the published files, their attestation and the download by the installer.
 
 ## Defaults chosen without asking (change any of these)
 

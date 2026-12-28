@@ -34,6 +34,7 @@ func runCheck(args []string, stdout, stderr io.Writer) int {
 	eco := fs.String("ecosystem", "", "go, npm, nuget or cargo (default: found from the project file)")
 	manifest := fs.String("manifest", "", "manifest file (default: where the skill puts it in the app)")
 	dir := fs.String("dir", "", "root folder of the app (default: the nearest folder above the manifest with a project file)")
+	packages := fs.String("packages-dir", "", packagesDirHelp)
 	osvDir := fs.String("osv-dir", "", "read advisories from saved files in this folder, not from the network")
 	offline := fs.Bool("offline", false, "do not look up advisories, only run the dependency guard")
 	if err := fs.Parse(args); err != nil {
@@ -53,7 +54,10 @@ func runCheck(args []string, stdout, stderr io.Writer) int {
 	}
 	e, err := findEcosystem(*eco, *dir)
 	if err == nil {
-		err = e.supports(e.guard != nil && e.private != nil)
+		err = e.supports(e.guard != nil && e.origin != nil)
+	}
+	if err == nil {
+		err = e.checkPackagesDir(*packages)
 	}
 	if err != nil {
 		return fail(stderr, err)
@@ -68,11 +72,11 @@ func runCheck(args []string, stdout, stderr io.Writer) int {
 	if err != nil {
 		return fail(stderr, err)
 	}
-	private, err := e.private(*dir)
+	originOf, err := e.origin(*dir, *packages)
 	if err != nil {
 		return fail(stderr, err)
 	}
-	res, err := checkEntries(m, e, private, *osvDir, *offline)
+	res, err := checkEntries(m, e, originOf, *osvDir, *offline, stderr)
 	if err != nil {
 		return fail(stderr, err)
 	}
@@ -94,17 +98,27 @@ func runCheck(args []string, stdout, stderr io.Writer) int {
 	return 0
 }
 
-func checkEntries(m *Manifest, eco *ecosystem, private func(module string) bool, osvDir string, offline bool) (*CheckResult, error) {
+func checkEntries(m *Manifest, eco *ecosystem, originOf func(module string) origin, osvDir string, offline bool, stderr io.Writer) (*CheckResult, error) {
 	res := &CheckResult{Entries: []CheckEntry{}}
 	for _, e := range m.Entries {
 		out := CheckEntry{Module: e.Module, Version: e.Version, Mode: e.Mode}
+		from := e.Origin
+		if from != private && e.Ecosystem == eco.name {
+			// What the project says now wins over a record that the module is public.
+			if now := originOf(e.Module); now != unknownOrigin {
+				from = now
+			}
+		}
 		switch {
 		case e.Ecosystem != eco.name:
 			out.Skipped = "other ecosystem"
-		case private(e.Module):
+		case from == private:
 			out.Skipped = "private module"
 		case offline:
 			out.Skipped = "offline"
+		case from == unknownOrigin && osvDir == "":
+			out.Skipped = "origin not recorded"
+			fmt.Fprintf(stderr, "surgeon: warning: %s was not looked up: its manifest entry needs \"origin\": \"public\" or \"private\"\n", e.Module)
 		default:
 			advisories, err := lookupAdvisories(eco.osvName, osvDir, e.Module, e.Version)
 			if err != nil {

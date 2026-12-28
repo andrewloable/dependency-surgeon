@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"encoding/json"
 	"os"
 	"path/filepath"
@@ -130,4 +131,21 @@ func TestCheckOffline(t *testing.T) {
 	equal(t, "skipped", res.Entries[0].Skipped, "offline")
 	equal(t, "has advisories", strings.Contains(text, `"advisories"`), false)
 	surgeon(t, 2, append([]string{"check", "--osv-dir", t.TempDir()}, args...)...)
+}
+
+func TestCheckOriginNotRecorded(t *testing.T) {
+	seen := osvServer(t, "{}")
+	for recorded, skipped := range map[string]string{"": "origin not recorded", "private": "private module", "public": ""} {
+		*seen = nil
+		manifest := manifestFile(t, `{"version": 1, "entries": [{"ecosystem": "npm", "module": "gone", "version": "1.0.0", "origin": "`+recorded+`",
+			"mode": "reimplemented", "path": "x"}]}`)
+		var out, errOut bytes.Buffer
+		equal(t, "exit code", run([]string{"check", "--manifest", manifest, "--dir", npmProjectDir(t, `"": {}`)}, &out, &errOut), 0)
+		equal(t, "skipped", strings.Contains(out.String(), `"skipped"`), skipped != "")
+		contains(t, out.String(), skipped)
+		equal(t, "requests for "+recorded, len(*seen), map[bool]int{true: 1}[recorded == "public"])
+		equal(t, "warning for "+recorded, errOut.Len() > 0, recorded == "")
+	}
+	surgeon(t, 2, "check", "--dir", npmProjectDir(t, `"": {}`), "--manifest", manifestFile(t,
+		`{"version": 1, "entries": [{"ecosystem": "npm", "module": "a", "version": "1", "origin": "Public", "mode": "reimplemented", "path": "x"}]}`))
 }

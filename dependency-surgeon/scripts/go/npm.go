@@ -15,6 +15,7 @@ import (
 
 // npmEntry is one item of "packages" in package-lock.json.
 type npmEntry struct {
+	Name                 string            `json:"name"` // set when it differs from the folder
 	Version              string            `json:"version"`
 	Resolved             string            `json:"resolved"`
 	Link                 bool              `json:"link"`
@@ -30,7 +31,8 @@ type npmEntry struct {
 // npmNode is one installed package, the app itself or a workspace of it.
 type npmNode struct {
 	key     string // where it is, relative to the app, with "/"
-	name    string // empty for the app and its workspaces
+	name    string // of the folder, as the app imports it; empty for the app and its workspaces
+	module  string // the real name, another one when the package is installed under an alias
 	private bool
 	entry   *npmEntry // of the package itself, never of a link to it
 }
@@ -101,6 +103,12 @@ func loadNpm(dir string) (*npmProject, error) {
 		}
 		p.nodes[key] = n
 	}
+	for _, n := range p.nodes {
+		n.module = n.name
+		if n.name != "" && n.entry.Name != "" {
+			n.module = n.entry.Name
+		}
+	}
 	return p, nil
 }
 
@@ -169,7 +177,7 @@ func thirdPartyNames(nodes map[*npmNode]bool) set {
 	names := set{}
 	for n := range nodes {
 		if n.name != "" {
-			names.add(n.name)
+			names.add(n.module)
 		}
 	}
 	return names
@@ -183,7 +191,7 @@ func guardNpm(dir string, kept []Kept) (unlisted, keptUnused []string, err error
 	}
 	allowed, installed, unused := set{}, set{}, set{}
 	for _, n := range p.nodes {
-		installed.add(n.name)
+		installed.add(n.module)
 	}
 	for _, k := range kept {
 		allowed.add(k.Module)
@@ -191,23 +199,25 @@ func guardNpm(dir string, kept []Kept) (unlisted, keptUnused []string, err error
 			unused.add(k.Module)
 		}
 	}
-	reached := p.reach(p.own, func(n *npmNode) bool { return allowed[n.name] })
+	reached := p.reach(p.own, func(n *npmNode) bool { return n.name != "" && allowed[n.module] })
 	return thirdPartyNames(reached).sorted(), unused.sorted(), nil
 }
 
-// privateNpm returns a function that tells which packages do not come from the public registry.
-func privateNpm(dir string) (func(module string) bool, error) {
+// originNpm goes by the addresses in the lockfile.
+func originNpm(dir, _ string) (func(module string) origin, error) {
 	p, err := loadNpm(dir)
 	if err != nil {
 		return nil, err
 	}
-	private := set{}
+	origins := map[string]origin{}
 	for _, n := range p.nodes {
 		if n.private {
-			private.add(n.name)
+			origins[n.module] = private
+		} else if origins[n.module] == unknownOrigin {
+			origins[n.module] = public
 		}
 	}
-	return func(module string) bool { return private[module] }, nil
+	return func(module string) origin { return origins[module] }, nil
 }
 
 // jsSource matches the source files of JS/TS, type declarations (.d.ts) included.
@@ -349,7 +359,7 @@ func (p *npmProject) usedByTools(dir string, active []*npmNode) ([]*npmNode, err
 	return out, nil
 }
 
-func scanNpm(dir string) (*ScanResult, error) {
+func scanNpm(dir, _ string) (*ScanResult, error) {
 	p, err := loadNpm(dir)
 	if err != nil {
 		return nil, err
@@ -393,7 +403,7 @@ func scanNpm(dir string) (*ScanResult, error) {
 	for _, key := range sortedKeys(p.nodes) {
 		if n := p.nodes[key]; n.name != "" && !seen[n] {
 			seen[n] = true
-			id := n.name + "\x00" + n.entry.Version
+			id := n.module + "\x00" + n.entry.Version
 			groups[id] = append(groups[id], n)
 		}
 	}
@@ -402,7 +412,7 @@ func scanNpm(dir string) (*ScanResult, error) {
 		sort.SliceStable(nodes, func(i, j int) bool { return len(nodes[i].key) < len(nodes[j].key) })
 		first := nodes[0]
 		d := &Dependency{
-			Module: first.name, Version: first.entry.Version, Flags: []string{},
+			Module: first.module, Version: first.entry.Version, Flags: []string{},
 			Dir: filepath.Join(dir, filepath.FromSlash(first.key)), TestOnly: true,
 		}
 		specs, symbols, same, byImport := set{}, set{}, map[*npmNode]bool{}, true

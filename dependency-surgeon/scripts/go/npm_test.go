@@ -181,20 +181,22 @@ func TestNpmGuardKeptUnused(t *testing.T) {
 	equal(t, "kept_unused", guardOf(t, 0, "npm", fixture(t, "npm/app-fixed/app"), "ghost").KeptUnused, []string{"ghost"})
 }
 
-func TestNpmPrivate(t *testing.T) {
-	private, err := privateNpm(npmProjectDir(t, `"": {},
+func TestNpmOrigin(t *testing.T) {
+	originOf, err := originNpm(npmProjectDir(t, `"": {},
 		"node_modules/public": {"resolved": "https://registry.npmjs.org/public/-/public-1.0.0.tgz"},
 		"node_modules/corp": {"resolved": "https://npm.corp.example/corp-1.0.0.tgz"},
 		"node_modules/git": {"resolved": "git+ssh://git@example.com/x.git#abc"},
 		"node_modules/linked": {"resolved": "../lib", "link": true}, "../lib": {"version": "1.0.0"},
 		"node_modules/unknown": {},
 		"node_modules/public/node_modules/both": {"resolved": "https://registry.npmjs.org/both/-/both-1.0.0.tgz"},
-		"node_modules/both": {}`))
+		"node_modules/both": {}`), "")
 	if err != nil {
 		t.Fatal(err)
 	}
-	for name, want := range map[string]bool{"public": false, "corp": true, "git": true, "linked": true, "unknown": true, "both": true} {
-		equal(t, name, private(name), want)
+	for name, want := range map[string]origin{
+		"public": public, "corp": private, "git": private, "linked": private, "unknown": private, "both": private, "gone": unknownOrigin,
+	} {
+		equal(t, name, originOf(name), want)
 	}
 }
 
@@ -221,4 +223,21 @@ func TestNpmOptionalDependencyAbsent(t *testing.T) {
 	res, _ := scanDir(t, npmProjectDir(t, `"": {"dependencies": {"a": "1"}},
 		"node_modules/a": {"version": "1.0.0", "optionalDependencies": {"gone": "1"}}`, "node_modules/a/index.js", ""))
 	equal(t, "module", one(t, res).Module, "a")
+}
+
+func TestNpmAlias(t *testing.T) {
+	dir := npmProjectDir(t, `"": {"dependencies": {"nice": "npm:real@1"}},
+		"node_modules/nice": {"name": "real", "version": "1.0.0", "resolved": "https://npm.corp.example/real-1.0.0.tgz"}`,
+		"app.js", "require('nice')", "node_modules/nice/index.js", "")
+	res, _ := scanDir(t, dir)
+	d := one(t, res)
+	equal(t, "module, used", []any{d.Module, d.Used}, []any{"real", true})
+	equal(t, "packages", d.Packages, []string{"nice"})
+	equal(t, "alias kept", guardOf(t, 1, "npm", dir, "nice").Unlisted, []string{"real"})
+	equal(t, "real name kept", guardOf(t, 0, "npm", dir, "real").Unlisted, []string{})
+	originOf, err := originNpm(dir, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	equal(t, "origin", originOf("real"), private)
 }

@@ -1,0 +1,10 @@
+<?xml version="1.0"?>
+<doc>
+  <assembly><name>Example.ParseLib</name></assembly>
+  <members>
+    <member name="T:Example.ParseLib.Parse" />
+    <member name="M:Example.ParseLib.Parse.Size(System.String)" />
+    <member name="M:Example.ParseLib.Parse.Duration(System.String)" />
+    <member name="M:Example.ParseLib.Parse.Format(System.Int32)" />
+  </members>
+</doc>

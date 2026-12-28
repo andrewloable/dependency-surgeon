@@ -13,10 +13,11 @@ import (
 
 // lang says how to read the source of one language.
 type lang struct {
-	source        func(name string) bool // is this a source file
-	nestedComment bool                   // do /* */ comments nest
-	stringsCount  bool                   // does a name inside a string count as a mention
-	declPatterns  []declPattern
+	source       func(name string) bool  // is this a source file
+	prepare      func(src []byte) []byte // blanks out what does not count as a mention
+	declPatterns []declPattern
+	longPatterns []declPattern // like declPatterns, but a match can go on after the line
+	keywords     set           // a match with one of these words is no declaration
 	// exempt returns the parts of a file whose mentions do not count for what the file
 	// itself declares; nil when there are none.
 	exempt func(text []byte) []byte
@@ -26,6 +27,17 @@ type lang struct {
 type declPattern struct {
 	kind string
 	re   *regexp.Regexp
+}
+
+// hasKeyword looks at a match up to its parameters.
+func (l lang) hasKeyword(match string) bool {
+	match, _, _ = strings.Cut(match, "(")
+	for _, id := range identifiers([]byte(match)) {
+		if l.keywords[id.name] {
+			return true
+		}
+	}
+	return false
 }
 
 // ident is one word of the source.
@@ -94,10 +106,7 @@ func findUnusedNames(l lang, dir, root string, skipDir func(rel string) bool) ([
 		if err != nil {
 			return err
 		}
-		src = blankComments(src, l.nestedComment)
-		if !l.stringsCount {
-			src = blankStrings(src)
-		}
+		src = l.prepare(src)
 		for _, id := range identifiers(src) {
 			count[id.name]++
 		}
@@ -116,13 +125,20 @@ func findUnusedNames(l lang, dir, root string, skipDir func(rel string) bool) ([
 	for _, rel := range sortedKeys(files) {
 		var declared []Unused
 		own := map[string]int{} // mentions that are no use of the name
-		for i, line := range strings.Split(string(files[rel]), "\n") {
-			for _, p := range l.declPatterns {
-				if m := p.re.FindStringSubmatch(line); m != nil {
-					declared = append(declared, Unused{m[1], p.kind, rel, i + 1})
-					own[m[1]]++
+		text := string(files[rel])
+		for n, start := 1, 0; start < len(text); n++ {
+			end := lineEnd(files[rel], start)
+			find := func(patterns []declPattern, text string) {
+				for _, p := range patterns {
+					if m := p.re.FindStringSubmatch(text); m != nil && !l.hasKeyword(m[0]) {
+						declared = append(declared, Unused{m[1], p.kind, rel, n})
+						own[m[1]]++
+					}
 				}
 			}
+			find(l.declPatterns, text[start:end])
+			find(l.longPatterns, text[start:])
+			start = end + 1
 		}
 		if l.exempt != nil {
 			for _, id := range identifiers(l.exempt(files[rel])) {
@@ -142,25 +158,6 @@ func findUnusedNames(l lang, dir, root string, skipDir func(rel string) bool) ([
 		return found[i].Line < found[j].Line
 	})
 	return found, nil
-}
-
-// blankStrings replaces the contents of strings by spaces. Comments must be blank already.
-func blankStrings(src []byte) []byte {
-	out := bytes.Clone(src)
-	for i := 0; i < len(src); {
-		if src[i] != '\'' && src[i] != '"' && src[i] != '`' {
-			i++
-			continue
-		}
-		end := stringEnd(src, i)
-		for j := i + 1; j < end-1; j++ {
-			if out[j] != '\n' && out[j] != '\r' {
-				out[j] = ' '
-			}
-		}
-		i = end
-	}
-	return out
 }
 
 // blankComments replaces the text of // and /* */ comments by spaces. It keeps line breaks and
@@ -193,6 +190,18 @@ func blankComments(src []byte, nested bool) []byte {
 		}
 	}
 	return out
+}
+
+var jsUnclearSlash = regexp.MustCompile(`[)}]\s*/`)
+
+// jsText returns JS/TS source without its comments. After a closing bracket a slash can be a
+// division or start a regular expression, and only a parser can tell. A wrong guess could take
+// code for a comment, so such a file is returned as it is: its comments then count as code.
+func jsText(src []byte) []byte {
+	if text := blankComments(src, false); !jsUnclearSlash.Match(text) {
+		return text
+	}
+	return src
 }
 
 func lineEnd(src []byte, i int) int {
@@ -263,10 +272,13 @@ func startsRegexp(before []byte) bool {
 	if len(before) == 0 || bytes.IndexByte([]byte("(,=:[!&|?{;+-*%~^>"), before[len(before)-1]) >= 0 {
 		return true
 	}
-	for _, word := range []string{"return", "typeof", "case"} {
-		if bytes.HasSuffix(before, []byte(word)) {
-			return true
-		}
+	start := len(before)
+	for start > 0 && isWordByte(before[start-1]) {
+		start--
+	}
+	switch string(before[start:]) {
+	case "return", "typeof", "case", "else", "do", "in", "of", "void", "delete", "throw", "yield", "await", "new", "instanceof":
+		return start == 0 || before[start-1] != '.'
 	}
 	return false
 }

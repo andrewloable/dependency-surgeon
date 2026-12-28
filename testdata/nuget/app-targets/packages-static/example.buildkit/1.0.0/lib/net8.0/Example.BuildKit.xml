@@ -1,0 +1,8 @@
+<?xml version="1.0"?>
+<doc>
+  <assembly><name>Example.BuildKit</name></assembly>
+  <members>
+    <member name="T:Example.BuildKit.Kit" />
+    <member name="M:Example.BuildKit.Kit.Version" />
+  </members>
+</doc>

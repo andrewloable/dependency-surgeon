@@ -1,0 +1,9 @@
+<?xml version="1.0"?>
+<doc>
+  <assembly><name>Example.TopLib</name></assembly>
+  <members>
+    <member name="T:Example.TopLib.Top" />
+    <member name="M:Example.TopLib.Top.Greet(System.String)" />
+    <member name="M:Example.TopLib.Top.Loud(System.String)" />
+  </members>
+</doc>

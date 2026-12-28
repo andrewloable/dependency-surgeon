@@ -239,20 +239,25 @@ func goPrivate(dir string) (string, error) {
 	return strings.TrimSpace(string(out)), err
 }
 
-// privateGoModules returns a function that tells which modules are private in dir.
-func privateGoModules(dir string) (func(module string) bool, error) {
+// originGo goes by the patterns alone, so it always has an answer.
+func originGo(dir, _ string) (func(module string) origin, error) {
 	patterns, err := goPrivate(dir)
-	return func(module string) bool { return isPrivate(module, patterns) }, err
+	return func(module string) origin {
+		if isPrivate(module, patterns) {
+			return private
+		}
+		return public
+	}, err
 }
 
-// addAdvisories fills in the advisories of every module that is not private.
-func addAdvisories(eco *ecosystem, dir, osvDir string, res *ScanResult, stderr io.Writer) error {
-	private, err := eco.private(dir)
+// addAdvisories fills in the advisories of every public module.
+func addAdvisories(eco *ecosystem, dir, packages, osvDir string, res *ScanResult, stderr io.Writer) error {
+	originOf, err := eco.origin(dir, packages)
 	if err != nil {
 		return err
 	}
 	for _, d := range res.Dependencies {
-		if private(d.Module) {
+		if originOf(d.Module) != public {
 			continue
 		}
 		advisories, err := lookupAdvisories(eco.osvName, osvDir, d.Module, d.Version)

@@ -153,7 +153,7 @@ func TestFileFlags(t *testing.T) {
 func TestDeadFunctionWithoutPosition(t *testing.T) {
 	fakeDeadcode(t, `[{"Path": "example.com/minilib", "Funcs": [
 		{"Name": "Reverse", "Position": {"File": "grammar.y", "Line": 7}}]}]`, nil)
-	res, err := scan(fixture(t, "app-mit/app"))
+	res, err := scan(fixture(t, "app-mit/app"), "")
 	if err != nil {
 		t.Fatal(err)
 	}

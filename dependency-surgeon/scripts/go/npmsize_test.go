@@ -28,7 +28,7 @@ func scanPackage(t *testing.T, name string, files ...string) *Dependency {
 	for i := 0; i < len(files); i += 2 {
 		files[i] = "node_modules/" + name + "/" + files[i]
 	}
-	files = append(files, "app.js", "require('"+name+"')")
+	files = append(files, "src/app.js", "require('"+name+"')")
 	res, _ := scanDir(t, npmProjectDir(t, `"": {"dependencies": {"`+name+`": "1"}}, "node_modules/`+name+`": {"version": "1.0.0"}`, files...))
 	return one(t, res)
 }
@@ -76,7 +76,7 @@ func TestNpmExportsShapes(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		equal(t, tt.packageJSON, strings.Join(sortedKeys(p.reachable([]string{"x"})), " "), tt.want)
+		equal(t, tt.packageJSON, strings.Join(sortedKeys(p.reachable([]string{"x"}, false)), " "), tt.want)
 	}
 }
 
@@ -225,4 +225,27 @@ func TestNpmScanNotInstalled(t *testing.T) {
 	res, _ := scanDir(t, npmProjectDir(t, `"": {"optionalDependencies": {"x": "1"}}, "node_modules/x": {"version": "1.0.0"}`))
 	d := one(t, res)
 	equal(t, "license, lines", []any{d.License.SPDX, d.LinesTotal}, []any{"unknown", 0})
+}
+
+func TestNpmFlagsEveryCondition(t *testing.T) {
+	d := scanPackage(t, "x", "package.json", `{"exports": {"import": "./a.mjs", "require": "./b.cjs", "types": "./gone.d.ts"}}`,
+		"a.mjs", "1\n", "b.cjs", "eval(x)\n2\n")
+	equal(t, "flags", d.Flags, []string{"eval"})
+	equal(t, "lines", *d.LinesReachable, 1)
+	d = scanPackage(t, "x", "package.json", `{"main": "a.js", "module": "b.js"}`, "a.js", "1\n", "b.js", "eval(x)\n")
+	equal(t, "module field", d.Flags, []string{"eval"})
+}
+
+func TestNpmReachableOwnNames(t *testing.T) {
+	for _, spec := range []string{"#inner", "x/inner"} {
+		d := scanPackage(t, "x", "package.json", `{"name": "x"}`, "index.js", "require('"+spec+"')\n", "inner.js", "eval(x)\n")
+		equal(t, spec, d.Flags, []string{"eval"})
+	}
+}
+
+func TestNpmFlagsUnclearSlash(t *testing.T) {
+	for _, src := range []string{"if (a) /[/*]/.test(b); eval(c) /* */\n", "else /[/*]/.test(b); eval(c) /* */\n"} {
+		equal(t, src, jsFileFlags("a.js", []byte(src)), []string{"eval"})
+	}
+	equal(t, "comment", jsFileFlags("a.js", []byte("a / b // eval(c)\n")), []string{})
 }

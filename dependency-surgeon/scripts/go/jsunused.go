@@ -10,8 +10,8 @@ import (
 // a string or in an unrelated file, keeps a declaration. JavaScript has no build
 // step to catch a wrong deletion, so this errs towards keeping.
 var jsLang = lang{
-	source:       isJS,
-	stringsCount: true,
+	source:  isJS,
+	prepare: jsText,
 	declPatterns: []declPattern{
 		// A default export is left out: who imports it gives it a name of its own.
 		{"function", regexp.MustCompile(`^(?:export\s+)?(?:async\s+)?function\s*\*?\s*([\w$]+)`)},

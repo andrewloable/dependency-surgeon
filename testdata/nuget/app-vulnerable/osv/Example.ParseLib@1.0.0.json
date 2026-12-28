@@ -1,0 +1,15 @@
+{
+  "vulns": [
+    {
+      "id": "GHSA-0000-0000-0001",
+      "aliases": [],
+      "summary": "Parse.Size throws IndexOutOfRangeException for empty input",
+      "affected": [
+        {
+          "package": {"name": "Example.ParseLib", "ecosystem": "NuGet"},
+          "ranges": [{"type": "ECOSYSTEM", "events": [{"introduced": "0"}, {"fixed": "1.0.1"}]}]
+        }
+      ]
+    }
+  ]
+}

@@ -28,6 +28,7 @@ type Entry struct {
 	Ecosystem        string       `json:"ecosystem"`
 	Module           string       `json:"module"`
 	Version          string       `json:"version"`
+	Origin           origin       `json:"origin"` // public, private or not recorded
 	Mode             string       `json:"mode"`
 	License          string       `json:"license"`
 	Date             string       `json:"date"`
@@ -91,6 +92,9 @@ func (m *Manifest) validate() error {
 		}
 		if e.Mode != "vendored" && e.Mode != "reimplemented" {
 			return fmt.Errorf("entry %d: mode is %q, want vendored or reimplemented", i, e.Mode)
+		}
+		if e.Origin != public && e.Origin != private && e.Origin != unknownOrigin {
+			return fmt.Errorf("entry %d: origin is %q, want public or private", i, e.Origin)
 		}
 		if e.Mode == "vendored" && len(e.Packages) == 0 {
 			return fmt.Errorf("entry %d: packages is empty", i)

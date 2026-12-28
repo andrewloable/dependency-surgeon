@@ -34,7 +34,7 @@ var (
 // expression for an import, which only makes a package look used. Upgrade to a real
 // parser if that ever matters.
 func jsImports(src []byte) []jsImport {
-	text := string(blankComments(src, false))
+	text := string(jsText(src))
 	type found struct {
 		pos int
 		imp jsImport

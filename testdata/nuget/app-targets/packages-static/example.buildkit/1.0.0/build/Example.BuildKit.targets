@@ -1,0 +1,5 @@
+<Project>
+  <Target Name="ExampleBuildKitNote" BeforeTargets="Build">
+    <Message Importance="high" Text="Example.BuildKit: build step ran" />
+  </Target>
+</Project>

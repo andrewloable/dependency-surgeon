@@ -39,6 +39,9 @@ committed as source, so each fixture has two sides:
 | `app-vulnerable` | `Example.ParseLib` 1.0.0 with a saved advisory; the fixed 1.0.1 is in `lib-fixed` |
 | `app-fixed` | a slice of `Example.ParseLib` already copied into the app, with manifest; saved advisories |
 
+The fixed version (1.0.1) of `Example.ParseLib` is in `lib-fixed` in `app-vulnerable` and in
+`lib-v1.0.1` in `app-fixed`. Version 1.0.0 fails on an empty text; that bug is deliberate.
+
 ## Running one fixture
 
 Needs the .NET SDK 8 or newer. **Only on a copy outside the repository**: a restore writes machine

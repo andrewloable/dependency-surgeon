@@ -9,15 +9,16 @@ import (
 )
 
 // ecosystem is what the helper needs to know about one package ecosystem. A nil hook means
-// that the helper cannot do this for the ecosystem.
+// that the helper cannot do this for the ecosystem. packages is the folder given with
+// --packages-dir, "" for the usual place.
 type ecosystem struct {
 	name     string // the value of --ecosystem and in the manifest
 	osvName  string // the name the advisory service uses
 	manifest string // default manifest path, relative to the app root, with "/"
 	isRoot   func(dir string) bool
-	scan     func(dir string) (*ScanResult, error)
+	scan     func(dir, packages string) (*ScanResult, error)
 	guard    func(dir string, kept []Kept) (unlisted, keptUnused []string, err error)
-	private  func(dir string) (func(module string) bool, error)
+	origin   func(dir, packages string) (func(module string) origin, error)
 	symbols  func(dir, importPath string) ([]Package, error)
 	unused   func(dir, root string) ([]Unused, error)
 }
@@ -25,15 +26,27 @@ type ecosystem struct {
 var ecosystems = []*ecosystem{
 	{
 		name: "go", osvName: "Go", manifest: "internal/thirdparty/manifest.json", isRoot: hasFile("go.mod"),
-		scan: scan, guard: unlistedModules, private: privateGoModules, symbols: declaredSymbols, unused: findUnused,
+		scan: scan, guard: unlistedModules, origin: originGo, symbols: declaredSymbols, unused: findUnused,
 	},
 	{
 		name: "npm", osvName: "npm", manifest: "thirdparty/manifest.json", isRoot: hasFile("package.json"),
-		scan: scanNpm, guard: guardNpm, private: privateNpm, unused: unusedJS,
+		scan: scanNpm, guard: guardNpm, origin: originNpm, unused: unusedJS,
 	},
-	{name: "nuget", osvName: "NuGet", manifest: "ThirdParty/manifest.json", isRoot: hasFile("*.csproj", "*.sln")},
+	{
+		name: "nuget", osvName: "NuGet", manifest: "ThirdParty/manifest.json", isRoot: hasFile("*.csproj", "*.sln", "*.slnx"),
+		scan: scanNuget, guard: guardNuget, origin: originNuget, unused: unusedCS,
+	},
 	{name: "cargo", osvName: "crates.io", manifest: "thirdparty/manifest.json", isRoot: hasFile("Cargo.toml")},
 }
+
+// origin says where a module comes from. Only public modules may be named to a public service.
+type origin string
+
+const (
+	public        origin = "public"
+	private       origin = "private"
+	unknownOrigin origin = "" // no longer in use, and nothing recorded it
+)
 
 // hasFile returns a function that reports whether a folder holds a file that matches one of
 // the patterns.
@@ -82,6 +95,15 @@ func findEcosystem(name, dir string) (*ecosystem, error) {
 func (e *ecosystem) supports(hook bool) error {
 	if !hook {
 		return fmt.Errorf("ecosystem %s is not supported yet", e.name)
+	}
+	return nil
+}
+
+const packagesDirHelp = "nuget only: global packages folder (default: $NUGET_PACKAGES, else .nuget/packages in the home folder)"
+
+func (e *ecosystem) checkPackagesDir(packages string) error {
+	if packages != "" && e.name != "nuget" {
+		return fmt.Errorf("--packages-dir is for nuget, not for %s", e.name)
 	}
 	return nil
 }

@@ -1,0 +1,10 @@
+<?xml version="1.0"?>
+<doc>
+  <assembly><name>Example.BaseLib</name></assembly>
+  <members>
+    <member name="T:Example.BaseLib.Base" />
+    <member name="M:Example.BaseLib.Base.Clean(System.String)" />
+    <member name="M:Example.BaseLib.Base.Shout(System.String)" />
+    <member name="M:Example.BaseLib.Base.Whisper(System.String)" />
+  </members>
+</doc>

@@ -68,13 +68,18 @@ func TestScanEcosystemGoExplicit(t *testing.T) {
 
 func TestScanNotSupportedYet(t *testing.T) {
 	manifest := manifestFile(t, `{"version": 1, "kept": [], "entries": []}`)
-	for name, file := range map[string]string{"nuget": "App.csproj", "cargo": "Cargo.toml"} {
+	for name, file := range map[string]string{"cargo": "Cargo.toml"} {
 		dir := projectDir(t, file)
 		_, errOut := surgeon(t, 2, "scan", "--ecosystem", name, "--dir", dir)
 		contains(t, errOut, "not supported yet")
 		_, errOut = surgeon(t, 2, "check", "--ecosystem", name, "--dir", dir, "--manifest", manifest)
 		contains(t, errOut, "not supported yet")
 	}
+}
+
+func TestPackagesDirIsForNuget(t *testing.T) {
+	_, errOut := surgeon(t, 2, "scan", "--offline", "--dir", fixture(t, "app-mit/app"), "--packages-dir", "x")
+	contains(t, errOut, "--packages-dir")
 }
 
 func TestScanSeveralEcosystems(t *testing.T) {

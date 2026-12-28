@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <PackageId>Example.ParseLib</PackageId>
+    <Version>1.0.1</Version>
+    <Description>Parses size and duration texts</Description>
+    <Authors>The Parselib Authors</Authors>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <RepositoryUrl>https://example.com/parselib</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <RepositoryCommit>0000000000000000000000000000000000000001</RepositoryCommit>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>CS1591</NoWarn>
+  </PropertyGroup>
+</Project>

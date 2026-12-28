@@ -12,20 +12,23 @@ import (
 const usage = `surgeon finds facts about the third-party code of an app. Output is JSON.
 
 Usage:
-  surgeon scan [--ecosystem NAME] [--dir APP] [--osv-dir DIR | --offline]
+  surgeon scan [--ecosystem NAME] [--dir APP] [--packages-dir DIR]
+               [--osv-dir DIR | --offline]
         one record per third-party module of the app
   surgeon unused [--ecosystem NAME] --dir DIR [--module-root ROOT]
         types, variables and constants that nothing refers to
   surgeon symbols [--ecosystem NAME] --dir DIR --import-path PATH
         functions and methods declared in a folder
-  surgeon check [--ecosystem NAME] [--manifest FILE] [--dir APP] [--osv-dir DIR | --offline]
+  surgeon check [--ecosystem NAME] [--manifest FILE] [--dir APP] [--packages-dir DIR]
+                [--osv-dir DIR | --offline]
         advisories for the code recorded in the manifest, and third-party modules
         in use that the manifest does not list as kept
   surgeon version
         the version of this program
 
 NAME is go, npm, nuget or cargo. Without --ecosystem it is found from the project file in
-the root folder of the app; symbols takes go.
+the root folder of the app; symbols takes go. --packages-dir is for nuget: the global
+packages folder, when it is not in its usual place.
 
 Exit codes: 0 success, 1 check found affected code or an unlisted
 module, 2 error.

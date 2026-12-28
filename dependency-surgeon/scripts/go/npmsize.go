@@ -17,7 +17,10 @@ type npmPackage struct {
 	files map[string][]byte // the source files, by path relative to dir with "/"
 	other set               // flags that the names of the files give
 	json  struct {
+		Name     string            `json:"name"`
 		Main     string            `json:"main"`
+		Module   json.RawMessage   `json:"module"`
+		Browser  json.RawMessage   `json:"browser"`
 		Exports  json.RawMessage   `json:"exports"`
 		Scripts  map[string]string `json:"scripts"`
 		Bin      json.RawMessage   `json:"bin"`
@@ -81,17 +84,32 @@ func (p *npmPackage) find(name string) (string, bool) {
 	return "", false
 }
 
-// entry returns the file that the package gives to who imports subpath, "" for the package
-// itself.
-func (p *npmPackage) entry(subpath string) (string, bool) {
+// entries returns the files that the package gives to who imports subpath, "" for the package
+// itself: the first that applies, or with all set those for every kind of import.
+func (p *npmPackage) entries(subpath string, all bool) ([]string, bool) {
 	if len(p.json.Exports) == 0 || string(p.json.Exports) == "null" {
+		names := []string{subpath}
 		if subpath == "" {
-			subpath = p.json.Main
+			names = []string{p.json.Main}
+			if p.json.Main == "" {
+				names = []string{"index.js"}
+			}
+			for _, raw := range []json.RawMessage{p.json.Module, p.json.Browser} { // for bundlers
+				var name string
+				if all && json.Unmarshal(raw, &name) == nil && name != "" {
+					names = append(names, name)
+				}
+			}
 		}
-		if subpath == "" {
-			subpath = "index.js"
+		var files []string
+		for _, name := range names {
+			file, ok := p.find(name)
+			if !ok {
+				return nil, false
+			}
+			files = append(files, file)
 		}
-		return p.find(subpath)
+		return files, true
 	}
 	var byPath map[string]json.RawMessage
 	target := p.json.Exports
@@ -102,27 +120,42 @@ func (p *npmPackage) entry(subpath string) (string, bool) {
 	if json.Unmarshal(target, &byPath) == nil && hasDotKey(byPath) {
 		target = byPath[key]
 	} else if key != "." {
-		return "", false
+		return nil, false
 	}
-	for {
-		var file string
-		if json.Unmarshal(target, &file) == nil && file != "" {
-			return p.find(file)
-		}
-		var conditions map[string]json.RawMessage
-		if json.Unmarshal(target, &conditions) != nil {
-			return "", false
-		}
-		target = nil
+	return p.targets(target, all)
+}
+
+// targets follows the conditions of one item of "exports".
+func (p *npmPackage) targets(target json.RawMessage, all bool) ([]string, bool) {
+	var file string
+	if json.Unmarshal(target, &file) == nil && file != "" {
+		file, ok := p.find(file)
+		return []string{file}, ok
+	}
+	var conditions map[string]json.RawMessage
+	if json.Unmarshal(target, &conditions) != nil {
+		return nil, false
+	}
+	if !all {
 		for _, c := range []string{"import", "require", "node", "default"} {
-			if target = conditions[c]; target != nil {
-				break
+			if conditions[c] != nil {
+				return p.targets(conditions[c], false)
 			}
 		}
-		if target == nil {
-			return "", false
-		}
+		return nil, false
 	}
+	var files []string
+	for _, c := range sortedKeys(conditions) {
+		if c == "types" {
+			continue
+		}
+		more, ok := p.targets(conditions[c], true)
+		if !ok {
+			return nil, false
+		}
+		files = append(files, more...)
+	}
+	return files, len(files) > 0
 }
 
 func hasDotKey(m map[string]json.RawMessage) bool {
@@ -135,16 +168,16 @@ func hasDotKey(m map[string]json.RawMessage) bool {
 }
 
 // reachable returns the source files that the given import specs lead to. It returns all of
-// them when it cannot follow an import.
-func (p *npmPackage) reachable(specs []string) map[string][]byte {
+// them when it cannot follow an import. all is that of entries.
+func (p *npmPackage) reachable(specs []string, all bool) map[string][]byte {
 	var queue []string
 	for _, spec := range specs {
 		_, subpath := packageOf(spec)
-		file, ok := p.entry(subpath)
+		files, ok := p.entries(subpath, all)
 		if !ok {
 			return p.files
 		}
-		queue = append(queue, file)
+		queue = append(queue, files...)
 	}
 	reached := map[string][]byte{}
 	for ; len(queue) > 0; queue = queue[1:] {
@@ -154,11 +187,15 @@ func (p *npmPackage) reachable(specs []string) map[string][]byte {
 			continue
 		}
 		reached[file] = src
-		if dynamicImport(blankComments(src, false)) {
+		if dynamicImport(jsText(src)) {
 			return p.files
 		}
 		for _, imp := range jsImports(src) {
 			if !strings.HasPrefix(imp.Spec, ".") {
+				// Names of its own that a package can give its files.
+				if name, _ := packageOf(imp.Spec); strings.HasPrefix(imp.Spec, "#") || name != "" && name == p.json.Name {
+					return p.files
+				}
 				continue
 			}
 			next, ok := p.find(path.Join(path.Dir(file), imp.Spec))
@@ -202,7 +239,7 @@ var jsFlagImports = map[string]string{
 // jsFileFlags returns the risk flags that show in one source file.
 func jsFileFlags(name string, src []byte) []string {
 	flags := set{}
-	text := blankComments(src, false)
+	text := jsText(src)
 	for flag, re := range jsFlagPatterns {
 		if re.Match(text) {
 			flags.add(flag)
@@ -238,7 +275,7 @@ func (p *npmPackage) flags(n *npmNode) set {
 	if bin := string(p.json.Bin); bin != "" && bin != "null" {
 		flags.add("bin")
 	}
-	if strings.HasPrefix(n.name, "@types/") {
+	if strings.HasPrefix(n.module, "@types/") {
 		flags.add("types_only")
 	}
 	return flags
@@ -278,16 +315,20 @@ func (p *npmPackage) measure(d *Dependency, n *npmNode, byImport bool) error {
 	for _, src := range p.files {
 		d.LinesTotal += countLines(src)
 	}
-	reached := p.files
+	reached, risky := p.files, p.files
 	switch {
 	case !d.Used:
-		reached = nil
+		reached, risky = nil, nil
 	case byImport:
-		reached = p.reachable(d.Packages)
+		// The lines are those of one kind of import. The flags look at every kind, so that a
+		// package cannot show harmless code to one and other code to another.
+		reached, risky = p.reachable(d.Packages, false), p.reachable(d.Packages, true)
 	}
 	flags, headers := p.flags(n), set{}
-	for name, src := range reached {
+	for _, src := range reached {
 		d.LinesImported += countLines(src)
+	}
+	for name, src := range risky {
 		flags.add(jsFileFlags(name, src)...)
 		if id := headerSPDX(src); id != "" {
 			headers.add(id)

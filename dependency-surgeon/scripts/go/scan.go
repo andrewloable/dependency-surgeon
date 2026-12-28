@@ -61,7 +61,8 @@ type ScanResult struct {
 	AppModule         string        `json:"app_module"`
 	DeadcodeAvailable bool          `json:"deadcode_available"`
 	DeadcodeError     string        `json:"deadcode_error,omitempty"`
-	Reachability      string        `json:"reachability"` // functions, files or none
+	Reachability      string        `json:"reachability"`               // functions, files or none
+	UsageConfidence   string        `json:"usage_confidence,omitempty"` // low when "used" is a guess
 	Dependencies      []*Dependency `json:"dependencies"`
 
 	// dead holds the unreachable functions per import path, nil when deadcode gave no answer.
@@ -73,6 +74,7 @@ func runScan(args []string, stdout, stderr io.Writer) int {
 	fs.SetOutput(stderr)
 	eco := fs.String("ecosystem", "", "go, npm, nuget or cargo (default: found from the project file)")
 	dir := fs.String("dir", ".", "root folder of the app")
+	packages := fs.String("packages-dir", "", packagesDirHelp)
 	osvDir := fs.String("osv-dir", "", "read advisories from saved files in this folder, not from the network")
 	offline := fs.Bool("offline", false, "do not look up advisories")
 	if err := fs.Parse(args); err != nil {
@@ -85,12 +87,15 @@ func runScan(args []string, stdout, stderr io.Writer) int {
 	if err == nil {
 		err = e.supports(e.scan != nil)
 	}
+	if err == nil {
+		err = e.checkPackagesDir(*packages)
+	}
 	if err != nil {
 		return fail(stderr, err)
 	}
-	res, err := e.scan(*dir)
+	res, err := e.scan(*dir, *packages)
 	if err == nil && !*offline {
-		err = addAdvisories(e, *dir, *osvDir, res, stderr)
+		err = addAdvisories(e, *dir, *packages, *osvDir, res, stderr)
 	}
 	if err != nil {
 		return fail(stderr, err)
@@ -159,7 +164,7 @@ func loadBuild(dir string) (*build, error) {
 	return b, nil
 }
 
-func scan(dir string) (*ScanResult, error) {
+func scan(dir, _ string) (*ScanResult, error) {
 	b, err := loadBuild(dir)
 	if err != nil {
 		return nil, err

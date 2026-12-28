@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<package xmlns="http://schemas.microsoft.com/packaging/2013/05/nuspec.xsd">
+  <metadata>
+    <id>Example.TopLib</id>
+    <version>1.0.0</version>
+    <authors>The Toplib Authors</authors>
+    <license type="expression">MIT</license>
+    <description>Greetings</description>
+    <repository type="git" url="https://example.com/toplib" commit="0000000000000000000000000000000000000001" />
+    <dependencies>
+      <group targetFramework="net8.0">
+        <dependency id="Example.BaseLib" version="1.0.0" />
+      </group>
+    </dependencies>
+  </metadata>
+</package>

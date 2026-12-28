@@ -221,12 +221,70 @@ try {
         Yes (-not (git diff --cached --name-only)) "nothing staged"
     }
 
+    # --- the helper program ---
+    # A fake gh comes first on the PATH, so that no test uses the network. GH_RESULT is its answer.
+    $savedPath = $env:PATH
+    $null = New-Item -ItemType Directory -Force "$tmp/fake", "$tmp/stub"
+    if ($IsWindows) { Set-Content "$tmp/fake/gh.cmd" "@exit /b %GH_RESULT%" }
+    else { Set-Content "$tmp/fake/gh" "#!/bin/sh`nexit `$GH_RESULT"; chmod +x "$tmp/fake/gh" }
+    $env:PATH = "$tmp/fake" + [IO.Path]::PathSeparator + $env:PATH
+    $env:GH_RESULT = "0"
+
+    Test-Case "helper-none-default" { Setup 0; Yes ($out -match "-Helper download") "says how"; Lacks "$repo/bin" }
+    Test-Case "helper-unknown-mode" { Setup 2 "-Helper", "fast"; Lacks "$userHome/.claude" }
+    Test-Case "helper-no-network-by-default" {
+        Yes (@(Select-String -Path "$here/setup.ps1" "Invoke-WebRequest|Invoke-RestMethod|curl").Count -eq 1) "one place"
+    }
+    if (Get-Command go -ErrorAction Ignore) {
+        # The stand-in for a released helper prints the version it was built with.
+        $exe = $IsWindows ? ".exe" : ""
+        $file = "surgeon-$(go env GOHOSTOS)-$(go env GOHOSTARCH)$exe"
+        Set-Content "$tmp/stub/go.mod" "module stub`n`ngo 1.22"
+        Set-Content "$tmp/stub/main.go" "package main`n`nimport `"fmt`"`n`nvar version string`n`nfunc main() { fmt.Println(version) }"
+        Push-Location "$tmp/stub"
+        foreach ($v in "0.1.0", "0.0.0") { go build -ldflags "-X main.version=$v" -o "../helper-$v$exe" . }
+        Pop-Location
+        # A case with a release folder that holds the stand-in; $Change breaks something in it.
+        function Download([string]$Case, [int]$Want, [string]$Says, [scriptblock]$Change = {}, [string]$Version = "0.1.0") {
+            Test-Case $Case {
+                $release = Join-Path (Split-Path $repo) "release"
+                $null = New-Item -ItemType Directory $release
+                Copy-Item "$tmp/helper-$Version$exe" "$release/$file"
+                Set-Content "$release/SHA256SUMS" "$((Get-FileHash "$release/$file").Hash.ToLower())  $file"
+                . $Change
+                $env:DEPENDENCY_SURGEON_RELEASE_BASE = $release
+                $before = @(Get-ChildItem ([IO.Path]::GetTempPath()) -Filter "surgeon-*").Count
+                Setup $Want "-Helper", "download"
+                Yes ($out -match $Says) "says '$Says'"
+                Yes (@(Get-ChildItem ([IO.Path]::GetTempPath()) -Filter "surgeon-*").Count -eq $before) "temp folder is gone"
+                if ($Want) { Lacks "$repo/bin" } else { Yes ((& "$repo/bin/surgeon$exe" version) -eq "0.1.0") "runs" }
+            }
+        }
+        Download "helper-download-good" 0 "origin: built by"
+        Download "helper-download-bad-checksum" 4 "checksum mismatch: the helper was not installed" { Set-Content "$release/SHA256SUMS" "$("0" * 64)  $file" }
+        Download "helper-download-missing-sums-line" 4 "checksum mismatch" { Set-Content "$release/SHA256SUMS" "$("0" * 64)  other" }
+        Download "helper-download-duplicate-sums-lines" 4 "checksum mismatch" { Add-Content "$release/SHA256SUMS" "$("0" * 64)  $file" }
+        Download "helper-download-announces-custom-base" 0 ([regex]::Escape("getting $file from ")) {}
+        Download "helper-download-missing-file" 4 "could not be fetched" { Remove-Item "$release/$file" }
+        Download "helper-download-wrong-version" 4 "0\.0\.0" {} "0.0.0"
+        $env:GH_RESULT = "1"
+        Download "helper-download-bad-origin" 4 "could not confirm"
+        $env:GH_RESULT = "0"
+        Test-Case "helper-build" {
+            Copy-Item "$here/$name/scripts" "$repo/$name/scripts" -Recurse
+            Setup 0 "-Helper", "build"
+            Yes ((& "$repo/bin/surgeon$exe" version) -eq "0.1.0") "runs"
+        }
+    } else { "skip helper-download and helper-build: go is not installed" }
+    $env:PATH = $savedPath
+    Remove-Item env:GH_RESULT, env:DEPENDENCY_SURGEON_RELEASE_BASE -ErrorAction Ignore
+
     # --- options ---
     Test-Case "unknown-option" { Setup 1 "-Bogus"; Lacks "$userHome/.claude" }
     Test-Case "unknown-host" { Setup 2 "-Hosts", "claude,notanagent"; Lacks "$userHome/.claude" }
     Test-Case "help" {
         Setup 0 "-Help"
-        foreach ($o in "Project", "Hosts", "Upgrade", "Name", "Force", "Help") { Yes ($out -match "(?m)^\s+-$o\b") "names -$o" }
+        foreach ($o in "Project", "Hosts", "Upgrade", "Name", "Force", "Helper", "Help") { Yes ($out -match "(?m)^\s+-$o\b") "names -$o" }
         Lacks "$userHome/.claude"
     }
     Test-Case "incomplete-source" {

@@ -8,6 +8,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strings"
 )
@@ -29,13 +30,15 @@ func (n *nugetNode) key() string { return strings.ToLower(n.id) + "\x00" + strin
 
 const nugetGallery = "https://api.nuget.org/v3/index.json"
 
-// skipNugetDir reports whether a folder holds nothing that belongs to the app's source.
-func skipNugetDir(name string) bool {
-	switch strings.ToLower(name) {
-	case "bin", "obj", "packages", "packages-static":
+// skipNugetDir reports whether a folder holds nothing that belongs to the app's source: build
+// output, or an unpacked package. A folder is not skipped for the name "packages": it can hold
+// projects.
+func skipNugetDir(dir string) bool {
+	switch name := strings.ToLower(filepath.Base(dir)); {
+	case name == "bin", name == "obj", strings.HasPrefix(name, "."):
 		return true
 	}
-	return strings.HasPrefix(name, ".")
+	return hasFile(".nupkg.metadata", "*.nupkg", "*.nuspec")(dir) && !hasFile("*.*proj")(dir)
 }
 
 // walkNuget calls visit with every file of the app.
@@ -46,7 +49,7 @@ func walkNuget(dir string, visit func(file string) error) error {
 			return err
 		case !e.IsDir():
 			return visit(file)
-		case file != dir && skipNugetDir(e.Name()):
+		case file != dir && skipNugetDir(file):
 			return filepath.SkipDir
 		}
 		return nil
@@ -61,7 +64,11 @@ func loadNuget(dir string) ([]*nugetNode, error) {
 	var nodes []*nugetNode
 	found := false
 	err := walkNuget(dir, func(file string) error {
-		if filepath.Base(file) != "packages.lock.json" {
+		name := strings.ToLower(filepath.Base(file))
+		if strings.HasSuffix(name, "proj") {
+			return needsLock(file)
+		}
+		if !strings.HasPrefix(name, "packages.") || !strings.HasSuffix(name, ".lock.json") {
 			return nil
 		}
 		found = true
@@ -83,6 +90,9 @@ func loadNuget(dir string) ([]*nugetNode, error) {
 					return fmt.Errorf("%s: %s has no content", file, id)
 				}
 				n.id = id
+				if !n.isProject() && (!nugetName.MatchString(id) || !nugetName.MatchString(n.Resolved)) {
+					return fmt.Errorf("%s: %q %q is not a package id and a version", file, id, n.Resolved)
+				}
 				byID[framework][strings.ToLower(id)] = n
 			}
 		}
@@ -181,17 +191,42 @@ func nugetPackagesDir(given string) (string, error) {
 	return filepath.Join(home, ".nuget", "packages"), err
 }
 
+// nugetName matches a package id or a version. Both become names of folders.
+var nugetName = regexp.MustCompile(`^[\pL\pN_][\pL\pN_.+-]*$`)
+
+var packageReference = regexp.MustCompile(`<PackageReference\s`)
+
+// needsLock returns an error when a project file names packages and has no lock file next to it:
+// its packages would be missing without a word.
+func needsLock(project string) error {
+	data, err := os.ReadFile(project)
+	if err != nil || !packageReference.Match(xmlComment.ReplaceAll(data, nil)) {
+		return err
+	}
+	name := strings.TrimSuffix(filepath.Base(project), filepath.Ext(project))
+	if hasFile("packages.lock.json", "packages."+strings.ReplaceAll(name, " ", "_")+".lock.json")(filepath.Dir(project)) {
+		return nil
+	}
+	return fmt.Errorf("%s has packages and no packages.lock.json next to it: enable lock files (set RestorePackagesWithLockFile to true in the project file and restore), then run again", project)
+}
+
 func nugetPackageDir(packages, id, version string) string {
 	return filepath.Join(packages, strings.ToLower(id), strings.ToLower(version))
 }
 
 // fromGallery reports whether the package in dir was restored from the public gallery.
-func fromGallery(dir string) bool {
+func fromGallery(dir string) bool { return nugetSource(dir) == nugetGallery }
+
+// nugetSource returns the address or the folder that the package in dir was restored from.
+func nugetSource(dir string) string {
 	var meta struct {
 		Source string `json:"source"`
 	}
 	data, err := os.ReadFile(filepath.Join(dir, ".nupkg.metadata"))
-	return err == nil && json.Unmarshal(withoutBOM(data), &meta) == nil && meta.Source == nugetGallery
+	if err != nil || json.Unmarshal(withoutBOM(data), &meta) != nil {
+		return ""
+	}
+	return meta.Source
 }
 
 // originNuget takes a package for private unless the packages folder proves that it comes from
@@ -207,7 +242,11 @@ func originNuget(dir, packages string) (func(module string) origin, error) {
 	origins := map[string]origin{}
 	for _, n := range nodes {
 		id := strings.ToLower(n.id)
-		if n.isProject() || !fromGallery(nugetPackageDir(packages, n.id, n.Resolved)) {
+		source := nugetSource(nugetPackageDir(packages, n.id, n.Resolved))
+		if !n.isProject() && source != "" && !strings.Contains(source, "://") {
+			continue // a folder says nothing about the origin: the manifest entry has to
+		}
+		if n.isProject() || source != nugetGallery {
 			origins[id] = private
 		} else if origins[id] == unknownOrigin {
 			origins[id] = public

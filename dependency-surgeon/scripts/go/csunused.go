@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"errors"
 	"path"
+	"path/filepath"
 	"regexp"
 	"strings"
 )
@@ -32,7 +33,7 @@ var csLang = lang{
 	keywords: set{
 		"if": true, "for": true, "while": true, "switch": true, "return": true, "new": true, "using": true, "lock": true,
 		"catch": true, "foreach": true, "nameof": true, "typeof": true, "else": true, "await": true, "throw": true,
-		"override": true, "operator": true, "case": true, "in": true, "when": true, "is": true, "fixed": true,
+		"override": true, "case": true, "in": true, "when": true, "is": true, "fixed": true,
 	},
 }
 
@@ -40,7 +41,7 @@ func unusedCS(dir, root string) ([]Unused, error) {
 	if !hasFile("*.csproj", "*.sln", "*.slnx")(root) {
 		return nil, errors.New("--module-root must be the folder of the app's project or solution file")
 	}
-	return findUnusedNames(csLang, dir, root, func(rel string) bool { return skipNugetDir(path.Base(rel)) })
+	return findUnusedNames(csLang, dir, root, func(rel string) bool { return skipNugetDir(filepath.Join(root, filepath.FromSlash(rel))) })
 }
 
 // blankCS replaces the comments, preprocessor lines and texts of C# source by spaces. The code

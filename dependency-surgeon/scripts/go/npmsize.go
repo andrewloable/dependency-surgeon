@@ -96,7 +96,11 @@ func (p *npmPackage) entries(subpath string, all bool) ([]string, bool) {
 			}
 			for _, raw := range []json.RawMessage{p.json.Module, p.json.Browser} { // for bundlers
 				var name string
-				if all && json.Unmarshal(raw, &name) == nil && name != "" {
+				switch {
+				case !all || len(raw) == 0 || string(raw) == "null" || string(raw) == "false":
+				case json.Unmarshal(raw, &name) != nil:
+					return nil, false // a list of replacements: any file can be in use
+				case name != "":
 					names = append(names, name)
 				}
 			}

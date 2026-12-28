@@ -4,9 +4,9 @@ dependency-surgeon installer for Windows, PowerShell 7 (macOS and Linux: setup.s
 
 .DESCRIPTION
 Copies the skill into the skills folders of the agents, for the current user or for the git
-project in the current folder. It builds nothing, never commits, and uses the network only
-with -Upgrade. Run it again after an upgrade: the installs are copies.
-Exit codes: 0 done, 2 wrong usage, 3 a target exists that is not ours.
+project in the current folder. It never commits, and uses the network only with -Upgrade and
+-Helper download. Run it again after an upgrade: the installs are copies.
+Exit codes: 0 done, 2 wrong usage, 3 a target exists that is not ours, 4 no helper installed.
 
 .PARAMETER Project
 Install into the git project in the current folder, instead of for the current user.
@@ -22,6 +22,12 @@ Install under another folder name (default: dependency-surgeon).
 
 .PARAMETER Force
 Replace a target that is not a dependency-surgeon install.
+
+.PARAMETER Helper
+The helper program "surgeon", put into bin/ of the clone: none (default), build (needs go), or
+download (the released program; checks its checksum and, when gh is installed, where it was
+built). The environment variable DEPENDENCY_SURGEON_RELEASE_BASE replaces the address of the
+released files, by another address or by a folder. It is for testing and mirrors.
 
 .PARAMETER Help
 Show this text.
@@ -41,6 +47,7 @@ param(
     [switch]$Upgrade,
     [string]$Name = "dependency-surgeon",
     [switch]$Force,
+    [string]$Helper = "none",
     [switch]$Help
 )
 $ErrorActionPreference = "Stop"
@@ -82,7 +89,72 @@ function Remove-Target([string]$Target) {
     else { Remove-Item -LiteralPath $Target -Recurse -Force }
 }
 
+$repository = "andrewloable/dependency-surgeon"
+$workflow = "$repository/.github/workflows/release.yml"
+
+# Builds or downloads the helper into bin/ of the clone. Nothing unchecked stays on disk.
+function Install-Helper([string]$Mode, [string]$Version) {
+    function Stop-Helper([string]$Why) { Stop-Setup "${Why}: the helper was not installed" 4 }
+    $os = $IsWindows ? "windows" : $IsMacOS ? "darwin" : "linux"
+    $arch = @{ X64 = "amd64"; Arm64 = "arm64" }["$([Runtime.InteropServices.RuntimeInformation]::OSArchitecture)"]
+    if (-not $arch) { Stop-Setup "there is no released helper for this processor" }
+    $end = $IsWindows ? ".exe" : ""
+    $file = "surgeon-$os-$arch$end"
+    $tmp = (New-Item -ItemType Directory (Join-Path ([IO.Path]::GetTempPath()) "surgeon-$([guid]::NewGuid())")).FullName
+    $new = Join-Path $tmp $file
+    $names = "CGO_ENABLED", "GOENV", "GOWORK", "GOFLAGS", "GOAMD64", "GOARM64", "GOEXPERIMENT", "GOFIPS140", "GOOS", "GOARCH"
+    $save = @{}
+    try {
+        if ($Mode -eq "build") {
+            if (-not (Get-Command go -ErrorAction Ignore)) { Stop-Setup "-Helper build needs go, see https://go.dev/dl/" }
+            # The same settings as in tools/build-helper.sh.
+            foreach ($n in $names) { $save[$n] = [Environment]::GetEnvironmentVariable($n); Set-Item "env:$n" $null }
+            $env:CGO_ENABLED = "0"; $env:GOENV = "off"; $env:GOWORK = "off"; $env:GOFLAGS = "-mod=readonly"
+            Push-Location (Join-Path $source "scripts/go")
+            try { go build -trimpath -buildvcs=false -ldflags "-s -w -buildid= -X main.version=$Version" -o $new . }
+            finally { Pop-Location }
+            if ($LASTEXITCODE) { Stop-Helper "the build failed" }
+        } else {
+            $from = $env:DEPENDENCY_SURGEON_RELEASE_BASE
+            if (-not $from) { $from = "https://github.com/$repository/releases/download/v$Version" }
+            if (-not (Test-Path -LiteralPath $from -PathType Container) -and $from -notlike "https://*") { Stop-Helper "$from is no folder and no https address" }
+            "  getting $file from $from"
+            foreach ($f in $file, "SHA256SUMS") {
+                try {
+                    if (Test-Path -LiteralPath $from -PathType Container) { Copy-Item -LiteralPath (Join-Path $from $f) (Join-Path $tmp $f) }
+                    else { Invoke-WebRequest "$from/$f" -OutFile (Join-Path $tmp $f) }
+                } catch { Stop-Helper "$f could not be fetched from $from" }
+            }
+            $want = @(Get-Content -LiteralPath (Join-Path $tmp "SHA256SUMS") | Where-Object { ($_ -split " +")[1] -ceq $file } | ForEach-Object { ($_ -split " +")[0] })
+            if ($want.Count -ne 1 -or (Get-FileHash -LiteralPath $new -Algorithm SHA256).Hash -ne $want[0]) { Stop-Helper "checksum mismatch" }
+            "  checksum: correct. It proves an intact download, not who made the file"
+            if (Get-Command gh -ErrorAction Ignore) {
+                $null = gh attestation verify $new --repo $repository --signer-workflow $workflow
+                if ($LASTEXITCODE) { Stop-Helper "gh could not confirm where the file was built (it needs a login: gh auth login)" }
+                "  origin: built by the release workflow of $repository"
+            } else {
+                "  origin: not checked. With the program gh: gh attestation verify $PSScriptRoot/bin/surgeon$end --repo $repository --signer-workflow $workflow"
+            }
+        }
+        if (-not $IsWindows) { chmod +x $new }
+        $got = try { "$(& $new version)".Trim() } catch { "none" }
+        if ($got -cne $Version) { Stop-Helper "it reports version '$got', not $Version" }
+        $bin = Join-Path $PSScriptRoot "bin"
+        $null = New-Item -ItemType Directory -Force $bin
+        Move-Item -LiteralPath $new (Join-Path $bin "surgeon$end") -Force
+        "  helper: $(Join-Path $bin "surgeon$end")"
+        if ($PSScriptRoot -ne (Join-Path $HOME ".dependency-surgeon")) {
+            "  the clone is not in ~/.dependency-surgeon, so set DEPENDENCY_SURGEON_HELPER to that path"
+        }
+    } finally {
+        foreach ($n in $save.Keys) { Set-Item "env:$n" $save[$n] }
+        Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction Ignore
+    }
+}
+
 if ($Help) { Get-Help $PSCommandPath -Detailed; exit 0 }
+
+if ($Helper -cnotin "none", "build", "download") { Stop-Setup "unknown helper mode '$Helper': use none, build or download" }
 
 # The name becomes a folder that is deleted and created again: one plain path segment only.
 # A dot at the end is refused because Windows drops it and would use another folder.
@@ -165,6 +237,11 @@ if ($Project) {
     "Nothing was committed. next: git add $written"
 } else {
     if ("other" -in $hostList) { "  other: agents without skill support need -Project -Hosts other" }
+}
+if ($Helper -eq "none") {
+    "The helper program was not touched. To get it: -Helper build (needs go) or -Helper download"
+} else {
+    Install-Helper $Helper (Get-Content -LiteralPath $version -Raw).Trim()
 }
 "To start, ask your agent: `"Use dependency-surgeon to audit this project's dependencies`""
 exit 0

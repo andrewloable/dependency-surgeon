@@ -95,8 +95,15 @@ func runCheck(args []string, stdout, stderr io.Writer) int {
 	if res.Affected > 0 || len(res.Unlisted) > 0 {
 		return 1
 	}
+	for _, e := range res.Entries {
+		if e.Skipped == originMissing {
+			return 2 // not looked up, and nobody asked for that
+		}
+	}
 	return 0
 }
+
+const originMissing = "origin not recorded"
 
 func checkEntries(m *Manifest, eco *ecosystem, originOf func(module string) origin, osvDir string, offline bool, stderr io.Writer) (*CheckResult, error) {
 	res := &CheckResult{Entries: []CheckEntry{}}
@@ -117,7 +124,7 @@ func checkEntries(m *Manifest, eco *ecosystem, originOf func(module string) orig
 		case offline:
 			out.Skipped = "offline"
 		case from == unknownOrigin && osvDir == "":
-			out.Skipped = "origin not recorded"
+			out.Skipped = originMissing
 			fmt.Fprintf(stderr, "surgeon: warning: %s was not looked up: its manifest entry needs \"origin\": \"public\" or \"private\"\n", e.Module)
 		default:
 			advisories, err := lookupAdvisories(eco.osvName, osvDir, e.Module, e.Version)

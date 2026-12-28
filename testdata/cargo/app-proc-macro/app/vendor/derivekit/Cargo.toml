@@ -1,0 +1,9 @@
+[package]
+name = "derivekit"
+version = "1.0.0"
+edition = "2021"
+license = "MIT"
+description = "A derive macro"
+
+[lib]
+proc-macro = true

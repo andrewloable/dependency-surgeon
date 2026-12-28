@@ -133,3 +133,19 @@ func TestBlankCSCutOff(t *testing.T) {
 		blankCS([]byte(src[i:]))
 	}
 }
+
+func TestCSUnusedOperatorsAndIndexers(t *testing.T) {
+	equal(t, "unused", unusedInCS(t, "a.cs", `
+class C {
+    public static C operator +(C a, C b) { }
+    public static bool operator true(C a) { }
+    public static implicit operator int(C a) => 1;
+    public int this[int i] { get { } }
+    #region it's "quoted
+    [Obsolete("no")]
+    public static int Old() => 1;
+    #endregion
+}
+var c = new C();
+`), []string{"Old"})
+}

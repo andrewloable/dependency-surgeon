@@ -120,7 +120,10 @@ type osvItem struct {
 			} `json:"events"`
 		} `json:"ranges"`
 		EcosystemSpecific struct {
-			Imports []Import `json:"imports"`
+			Imports []Import `json:"imports"` // Go
+			Affects struct {
+				Functions []string `json:"functions"`
+			} `json:"affects"` // Rust
 		} `json:"ecosystem_specific"`
 	} `json:"affected"`
 }
@@ -167,12 +170,18 @@ func parseAdvisories(data []byte, module string) ([]Advisory, error) {
 	return advisories, nil
 }
 
+// namesFunctions reports whether the id is one of a database that says which functions are
+// affected.
+func namesFunctions(id string) bool {
+	return strings.HasPrefix(id, "GO-") || strings.HasPrefix(id, "RUSTSEC-")
+}
+
 // mergeItems builds the advisory for items that describe the same problem.
 func mergeItems(ids set, items []osvItem, module string) Advisory {
 	var a Advisory
 	for _, it := range items {
-		isGo, haveGo := strings.HasPrefix(it.ID, "GO-"), strings.HasPrefix(a.ID, "GO-")
-		if a.ID == "" || isGo && !haveGo || isGo == haveGo && it.ID < a.ID {
+		first, haveFirst := namesFunctions(it.ID), namesFunctions(a.ID)
+		if a.ID == "" || first && !haveFirst || first == haveFirst && it.ID < a.ID {
 			a.ID = it.ID
 		}
 		if a.Summary == "" {
@@ -195,7 +204,12 @@ func mergeItems(ids set, items []osvItem, module string) Advisory {
 					}
 				}
 			}
-			for _, imp := range aff.EcosystemSpecific.Imports {
+			imports := aff.EcosystemSpecific.Imports
+			for _, f := range aff.EcosystemSpecific.Affects.Functions {
+				crate, _, _ := strings.Cut(f, "::")
+				imports = append(imports, Import{crate, []string{f}})
+			}
+			for _, imp := range imports {
 				if symbols[imp.Path] == nil {
 					symbols[imp.Path] = set{}
 				}
@@ -273,6 +287,8 @@ func addAdvisories(eco *ecosystem, dir, packages, osvDir string, res *ScanResult
 			// Only Go advisories always name functions when they are known.
 			if eco.name != "go" && len(advisories[i].Imports) == 0 && d.Used {
 				advisories[i].Status = "affected"
+			} else if eco.name == "cargo" && len(advisories[i].Imports) > 0 {
+				advisories[i].Status = rustStatus(advisories[i], d)
 			}
 		}
 		d.Advisories = advisories

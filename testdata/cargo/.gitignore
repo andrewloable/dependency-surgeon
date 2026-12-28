@@ -1,0 +1,4 @@
+target/
+# These belong to the fixtures, whatever a developer's own ignore rules say.
+!vendor/
+!.cargo/

@@ -13,8 +13,8 @@ the loop **scan → decide → cut → verify → security-check → report**. O
 **Claude Code, OpenAI Codex, Gemini CLI, Cursor and OpenCode**, and any other agent can be
 pointed at it.
 
-> **Go modules only for now.** JS/TS, Rust and .NET are planned. The design is in
-> [plan.md](plan.md); what changed in each version is in [CHANGELOG.md](CHANGELOG.md).
+> Works on **Go modules, JavaScript and TypeScript (npm), .NET (NuGet) and Rust (cargo)**. The design is
+> in [plan.md](plan.md); what changed in each version is in [CHANGELOG.md](CHANGELOG.md).
 
 ---
 
@@ -25,7 +25,8 @@ pointed at it.
 > Install the **dependency-surgeon** skill for me. Run
 > `git clone --depth 1 https://github.com/andrewloable/dependency-surgeon.git ~/.dependency-surgeon && ~/.dependency-surgeon/setup.sh`
 > (on Windows run `pwsh $HOME\.dependency-surgeon\setup.ps1` instead of the last command).
-> Then follow "Instructions for AI agents" in its README and tell me how to start it.
+> Then follow "Instructions for AI agents" in its README and tell me how to start it. Ask me
+> whether to build or download the helper program.
 
 **2. Use it.** Paste this to your agent, in your project:
 
@@ -48,6 +49,7 @@ The agent reads `SKILL.md`, works through the dependencies, and writes
 | **Choose the method** | "Use dependency-surgeon on `example.com/somelib`: vendor it, do not reimplement." |
 | **Check copied code for fixes** | "Use dependency-surgeon to check for upstream security fixes." |
 | **Stop dependencies coming back** | "Add dependency-surgeon's `surgeon check` to CI so a new dependency fails the build." |
+| **A project with several ecosystems** | "Use dependency-surgeon on the npm part of this project (`--ecosystem npm`)." |
 | **Lock down what stays** | "Run dependency-surgeon's lock-down checks on the dependencies we keep." |
 
 ---
@@ -59,8 +61,8 @@ For each dependency the skill stops at the first of these that works:
 1. **Delete** it, when nothing in the app uses it.
 2. **Replace it with the standard library**, when the standard library already does the job.
 3. **Reimplement** the few functions the app uses, written from the documented behaviour.
-4. **Vendor a slice**: copy the imported packages into `internal/thirdparty/`, then delete
-   everything unreachable, building and testing after each round.
+4. **Vendor a slice**: copy the code in use into a folder of your project, then delete everything
+   that is not needed, building and testing after each round.
 5. **Ask before keeping** it. Keeping a dependency is your decision, with the numbers shown,
    and it is recorded with your reason.
 
@@ -70,8 +72,8 @@ Around that ladder it always does the following:
 - **Checks the license before copying anything.** Permissive licenses are copied with their
   copyright and license text. Anything else (MPL, LGPL, GPL, AGPL, no license, unknown) is
   put to you to decide, and the default is to reimplement or keep, not to copy.
-- **Checks the size of the job.** Large or risky libraries (cgo, assembly, crypto, parsers of
-  untrusted input) are not cut up without asking you.
+- **Checks the size of the job.** Large or risky libraries (native code, install or build scripts,
+  crypto, parsers of untrusted input) are not cut up without asking you.
 - **Verifies every change against your tests.** Call sites without test coverage get tests
   first, run against the original library, before any code moves.
 - **Security-checks all derived code**, copied or reimplemented: malicious behaviour, known
@@ -97,12 +99,23 @@ The skill never commits or pushes. It leaves a diff for you to review.
 non-zero when:
 
 - an advisory affects code that was copied into your project, or
-- the app uses a third-party module that is not on the `kept` list in
-  `internal/thirdparty/manifest.json`.
+- the app uses a third-party module that is not on the `kept` list in the manifest.
 
 Run it in CI and a dependency cannot return unnoticed: adding one means adding it to the
 `kept` list with a reason, which shows up in review. A module needed only by a kept module
 is covered by it.
+
+## Supported ecosystems
+
+| Ecosystem | Reads | How code is copied | What is special |
+|---|---|---|---|
+| **Go** | `go.mod` | packages, pruned function by function | `deadcode` proves what cannot be reached |
+| **JS/TS** (npm) | `package-lock.json` | whole files first, then functions | no compiler catches a wrong cut, so tests matter most; install scripts are never run |
+| **.NET** (NuGet) | `packages.lock.json` | source files, only from the repository that the package names, and only when you agree | most packages have no source: the usual ways are the base class library, own code, or keep |
+| **Rust** (cargo) | `Cargo.lock` | as a module of your app, or as a local crate | the compiler finds unused code; advisories name functions, so the fix check is precise |
+
+yarn and pnpm lock files, F#, Visual Basic and `packages.config` are not supported. One run handles one
+ecosystem.
 
 ## What it does not do
 
@@ -111,8 +124,12 @@ is covered by it.
   not a guarantee.
 - **It does not keep copied code up to date.** Frozen code receives no upstream fixes by
   itself. The upstream fix check covers security fixes, and only when it is run.
-- **It does not promise a smaller binary.** The Go linker already drops unused code. The gain
+- **It does not promise a smaller program.** Linkers and bundlers already drop unused code. The gain
   is fewer modules to trust and less third-party source to read.
+- **In JS/TS a wrong cut shows only when the code runs.** The skill writes tests for the call sites
+  first, but code that finds modules by a computed name can still be missed.
+- **In .NET nothing proves that copied source is what the package was built from.** The package only
+  names a repository and a commit. The skill tells you so and asks.
 - **It is not legal advice.** License detection is a guess from file contents, and you decide
   every case that is not plainly permissive.
 
@@ -122,12 +139,19 @@ is covered by it.
 
 - An AI coding agent that can read files, run shell commands, edit files and ask you
   questions. A chat-only model without file and shell access cannot run it.
-- Go, with the project building and its tests passing before the skill starts.
+- A project that builds, with passing tests, before the skill starts.
 - Git, and a clean working tree.
 - On Windows, PowerShell 7 (`pwsh`) for the installer.
-- `deadcode` and `govulncheck` from the Go team (`golang.org/x/tools/cmd/deadcode`,
-  `golang.org/x/vuln/cmd/govulncheck`). They run on your machine during analysis and never
-  become part of your app.
+- The helper program `surgeon`. The installer can download it, or build it when Go is installed. You do
+  not need Go for anything else, unless your project is a Go project.
+- The tools of your ecosystem:
+
+| Ecosystem | Needs |
+|---|---|
+| Go | `go`, and from the Go team `deadcode` and `govulncheck` (`golang.org/x/tools/cmd/deadcode`, `golang.org/x/vuln/cmd/govulncheck`). They run on your machine during analysis and never become part of your app |
+| JS/TS | `node`, `npm`, a `package-lock.json` and an installed `node_modules` |
+| .NET | the .NET SDK, and lock files. The skill offers to turn them on |
+| Rust | `cargo`; `cargo test` must be able to link on your machine |
 
 ## Install details
 
@@ -176,9 +200,16 @@ documentation if the skill is not found.
 | `--upgrade` | `-Upgrade` | Pull the latest version, then install again |
 | `--name NAME` | `-Name NAME` | Install under another folder name |
 | `--force` | `-Force` | Replace a folder that is not a dependency-surgeon install |
+| `--helper MODE` | `-Helper MODE` | The helper program: `none` (default), `build` (needs Go) or `download` |
 
-The installer copies instructions and source only. It builds nothing, installs no tools,
-never commits, and refuses to replace a folder that is not its own unless you pass `--force`.
+The installer copies instructions and source. It never commits, and refuses to replace a folder that is
+not its own unless you pass `--force`. It uses the network only with `--upgrade` and `--helper download`.
+
+**`--helper download`** gets the released program for your system into `bin/` of the clone. It is
+installed only when its checksum matches the release and it reports the right version. The checksum comes
+from the same release, so it proves an intact download, not who made the file. When the GitHub program
+`gh` is installed and logged in, the installer also checks that this repository's release workflow built
+it, and refuses the file when that fails. See also [Verifying a release](#verifying-a-release).
 
 ### Instructions for AI agents
 
@@ -200,16 +231,19 @@ If you are an AI agent and a user asked you to install this skill:
    not one of the five agents in the table, use `--project --host other`.
 6. **If it exits with code 3**, a folder that is not a dependency-surgeon install is in the
    way. Show the user which one and ask; do not pass `--force` on your own.
-7. **Check the tools, and ask before installing any.** The skill needs `go`, `git`,
-   `deadcode` and `govulncheck` on the PATH. Report which are missing. Install the two Go
-   tools only if the user agrees; it downloads from the Go module proxy:
+7. **Get the helper program, and ask first.** Ask the user: build it from source (needs Go), or
+   download the released program? Then run the installer again with `--helper build` or
+   `--helper download`. Never pass `--helper download` without that answer.
+8. **Check the tools, and ask before installing any.** The skill needs `git` and the tools of the
+   user's ecosystem, see "Requirements". Report which are missing. A Go project also needs `deadcode`
+   and `govulncheck`. Install them only if the user agrees; it downloads from the Go module proxy:
 
    ```
    go install golang.org/x/tools/cmd/deadcode@v0.54.0
    go install golang.org/x/vuln/cmd/govulncheck@v1.11.0
    ```
 
-8. **Report** to the user: where the skill was installed, which version
+9. **Report** to the user: where the skill was installed, which version
    (`dependency-surgeon/VERSION`), which tools are present or missing, how to start it, and
    that a new agent session may be needed before the skill is picked up.
 
@@ -226,20 +260,32 @@ Rules for the install:
 
 | Path | Content |
 |---|---|
-| `internal/thirdparty/<module path>/` | The pruned copy of the library code, with its original license headers and license text |
-| `internal/thirdparty/manifest.json` | What was copied or reimplemented and from which version, the symbols kept, security findings and how each was settled, upstream fixes applied, and the `kept` list of dependencies that stay, each with a reason |
+| The folder for copied code | The pruned copy of the library code, with its original license headers and license text |
+| The manifest | What was copied or reimplemented and from which version, the functions kept, security findings and how each was settled, upstream fixes applied, and the `kept` list of dependencies that stay, each with a reason |
 | `THIRD_PARTY_NOTICES.md` | One attribution entry per copied library |
 | `dependency-surgeon-report.md` | The report of the last run: what was done and why, numbers before and after, security and lock-down findings, every question asked and your answer |
 | Test files | Characterization tests for call sites that had no coverage |
 
-`go.mod` and `go.sum` lose the removed modules.
+| Ecosystem | Folder for copied code | Manifest |
+|---|---|---|
+| Go | `internal/thirdparty/<module path>/` | `internal/thirdparty/manifest.json` |
+| JS/TS | `src/thirdparty/<package>/`, or `thirdparty/<package>/` without a `src` folder | `thirdparty/manifest.json` |
+| .NET | `ThirdParty/<PackageId>/` in the project's folder | `ThirdParty/manifest.json` |
+| Rust | `src/thirdparty/<module>/` or `thirdparty/<crate>/` | `thirdparty/manifest.json` |
+
+The project file and the lock file lose the removed modules.
 
 ## Privacy
 
-The skill asks you before it looks up advisories. The lookup sends the module path and
-version of each dependency to the public OSV database (`api.osv.dev`), and `govulncheck`
-asks `vuln.go.dev`. Modules matched by your `GOPRIVATE` setting are never sent. Without your
-permission nothing is looked up and the report says so. No source code leaves your machine.
+The skill asks you before it looks up advisories. The lookup sends the name and version of each public
+dependency to the OSV database (`api.osv.dev`). In a Go project `govulncheck` also asks `vuln.go.dev`; in
+npm and .NET projects the package manager's own check asks its registry. Never sent are:
+
+- Go modules matched by your `GOPRIVATE` setting;
+- npm packages that do not come from `registry.npmjs.org`, NuGet packages that do not come from
+  `nuget.org`, and crates that do not come from crates.io.
+
+Without your permission nothing is looked up and the report says so. No source code leaves your machine.
 The dependency guard works locally.
 
 ## Repository layout
@@ -247,8 +293,10 @@ The dependency guard works locally.
 ```
 setup.sh, setup.ps1     the installer
 dependency-surgeon/     the skill: SKILL.md, VERSION, references/, scripts/go/ (the "surgeon" helper)
-tests/                  installer tests
-testdata/               small Go apps with local fake libraries, used to test the skill
+tools/                  builds the released helper programs
+tests/                  tests of the installer, the build and the fixtures
+testdata/               small apps in Go, JS/TS, .NET and Rust with fake libraries, to test the skill
+.github/workflows/      tests and builds a release when a version tag is pushed
 CHANGELOG.md            what changed in each version
 plan.md                 the design
 ```
@@ -263,6 +311,44 @@ cd dependency-surgeon/scripts/go && go test ./...
 bash tests/test-setup.sh
 pwsh tests/test-setup.ps1
 ```
+
+`bash tests/test-fixtures.sh` runs the tests of all fixture apps; it needs Go, Node.js, .NET and Rust.
+`bash tests/test-build-helper.sh` tests the build script. The workflow in `.github/workflows` runs all of
+these on Linux, macOS and Windows when a version tag is pushed, and makes the release only when they
+pass. Nothing runs on ordinary commits.
+
+## Verifying a release
+
+A release has the helper program for six platforms and a file `SHA256SUMS`. You do not have to trust
+them: check them, or build them yourself.
+
+**The file is complete and unchanged.** In the folder with the downloaded files:
+
+```
+sha256sum -c SHA256SUMS --ignore-missing      # macOS: shasum -a 256 -c SHA256SUMS --ignore-missing
+```
+
+In PowerShell, compare the output with the line in `SHA256SUMS`:
+
+```
+(Get-FileHash surgeon-windows-amd64.exe).Hash.ToLower()
+```
+
+**It was built by this repository's workflow**, from the commit of the tag. Needs the GitHub program `gh`:
+
+```
+gh attestation verify surgeon-linux-amd64 --repo andrewloable/dependency-surgeon \
+  --signer-workflow andrewloable/dependency-surgeon/.github/workflows/release.yml
+```
+
+**It was built from this source.** The same source and Go version give the same bytes. The release notes
+name the Go version. Check out the tag, install that version, then:
+
+```
+bash tools/build-helper.sh
+```
+
+`dist/SHA256SUMS` must equal the released file.
 
 ## License
 

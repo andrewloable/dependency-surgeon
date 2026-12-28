@@ -247,5 +247,16 @@ func TestNpmFlagsUnclearSlash(t *testing.T) {
 	for _, src := range []string{"if (a) /[/*]/.test(b); eval(c) /* */\n", "else /[/*]/.test(b); eval(c) /* */\n"} {
 		equal(t, src, jsFileFlags("a.js", []byte(src)), []string{"eval"})
 	}
+	for _, before := range []string{"i++", "i--", "of", "await", "yield", "x!", "x[0]!"} {
+		src := before + ` / 2; s = "/ //"; eval(c)`
+		equal(t, src, jsFileFlags("a.ts", []byte(src+"\n")), []string{"eval"})
+	}
 	equal(t, "comment", jsFileFlags("a.js", []byte("a / b // eval(c)\n")), []string{})
+}
+
+func TestNpmFlagsBrowserReplacements(t *testing.T) {
+	for _, field := range []string{`"browser": {"./index.js": "./web.js"}`, `"browser": "web.js"`, `"module": "web.js"`} {
+		d := scanPackage(t, "two", "package.json", `{"name": "two", `+field+`}`, "index.js", "exports.a = 1", "web.js", "eval(name)")
+		equal(t, field, d.Flags, []string{"eval"})
+	}
 }

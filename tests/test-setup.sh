@@ -217,9 +217,88 @@ HOME_DIR=""
 setup 2
 end
 
+# --- the helper program ---
+# A fake gh comes first on the PATH, so that no test uses the network. GH_RESULT is its answer.
+mkdir -p "$TMP/fake"
+printf '#!/bin/sh\nexit "${GH_RESULT:-0}"\n' > "$TMP/fake/gh"
+chmod +x "$TMP/fake/gh"
+export PATH="$TMP/fake:$PATH"
+
+begin helper-none-default; setup 0; prints "--helper download"; no test -e "$REPO/bin"; end
+begin helper-unknown-mode; setup 2 --helper fast; no test -e "$HOME_DIR/.claude"; end
+begin helper-no-network-by-default
+yes test "$(grep -c '^ *curl ' "$HERE/setup.sh")" = 1
+yes test "$(grep -c 'curl' "$HERE/setup.sh")" = 1
+end
+
+if command -v go > /dev/null; then
+  # The stand-in for a released helper prints the version it was built with.
+  PLATFORM=$(go env GOHOSTOS)-$(go env GOHOSTARCH) EXE=$(go env GOEXE)
+  mkdir -p "$TMP/stub"
+  printf 'package main\n\nimport "fmt"\n\nvar version string\n\nfunc main() { fmt.Println(version) }\n' > "$TMP/stub/main.go"
+  printf 'module stub\n\ngo 1.22\n' > "$TMP/stub/go.mod"
+  for v in 0.1.0 0.0.0; do
+    (cd "$TMP/stub" && CGO_ENABLED=0 go build -ldflags "-X main.version=$v" -o "../helper-$v$EXE" .)
+  done
+  hash_of() { if command -v sha256sum > /dev/null; then sha256sum < "$1"; else shasum -a 256 < "$1"; fi | cut -c1-64; }
+  # helper_case NAME VERSION: a case with a release folder that holds the stand-in.
+  helper_case() {
+    begin "$1"
+    RELEASE=$TMP/$COUNT/release FILE=surgeon-$PLATFORM$EXE
+    mkdir -p "$RELEASE" "$TMP/$COUNT/tmp"
+    cp "$TMP/helper-$2$EXE" "$RELEASE/$FILE"
+    echo "$(hash_of "$RELEASE/$FILE")  $FILE" > "$RELEASE/SHA256SUMS"
+    export DEPENDENCY_SURGEON_RELEASE_BASE=$RELEASE TMPDIR=$TMP/$COUNT/tmp
+  }
+  nothing_left() { no test -e "$REPO/bin"; yes test -z "$(ls -A "$TMPDIR")"; unset TMPDIR; end; }
+
+  helper_case helper-download-good 0.1.0
+  setup 0 --helper download
+  yes test "$("$REPO/bin/surgeon$EXE" version | tr -d '\r')" = 0.1.0
+  prints "checksum: correct"; prints "origin: built by"
+  yes test -z "$(ls -A "$TMPDIR")"; unset TMPDIR
+  end
+
+  helper_case helper-download-announces-custom-base 0.1.0
+  setup 0 --helper download; prints "getting $FILE from $RELEASE"; unset TMPDIR
+  end
+
+  helper_case helper-download-bad-checksum 0.1.0
+  echo "$(printf '0%.0s' $(seq 64))  $FILE" > "$RELEASE/SHA256SUMS"
+  setup 4 --helper download; prints "checksum mismatch: the helper was not installed"; nothing_left
+
+  helper_case helper-download-missing-sums-line 0.1.0
+  sed -i.old "s/surgeon-/other-/" "$RELEASE/SHA256SUMS"
+  setup 4 --helper download; prints "checksum mismatch"; nothing_left
+
+  helper_case helper-download-duplicate-sums-lines 0.1.0
+  echo "$(printf '0%.0s' $(seq 64))  $FILE" >> "$RELEASE/SHA256SUMS"
+  setup 4 --helper download; prints "checksum mismatch"; nothing_left
+
+  helper_case helper-download-missing-file 0.1.0
+  rm "$RELEASE/$FILE"
+  setup 4 --helper download; nothing_left
+
+  helper_case helper-download-wrong-version 0.0.0
+  setup 4 --helper download; prints "0.0.0"; nothing_left
+
+  helper_case helper-download-bad-origin 0.1.0
+  export GH_RESULT=1
+  setup 4 --helper download; prints "could not confirm"; nothing_left
+  unset GH_RESULT
+
+  begin helper-build
+  mkdir "$REPO/tools"; cp "$HERE/tools/build-helper.sh" "$REPO/tools/"; cp -r "$HERE/$NAME/scripts" "$REPO/$NAME/"
+  setup 0 --helper build
+  yes test "$("$REPO/bin/surgeon$EXE" version | tr -d '\r')" = 0.1.0
+  end
+else
+  echo "skip helper-download and helper-build: go is not installed"
+fi
+
 begin help
 setup 0 --help
-for o in --global --project --host --copy --upgrade --name --force --help; do prints "$o"; done
+for o in --global --project --host --copy --upgrade --name --force --helper --help; do prints "$o"; done
 end
 
 begin incomplete-source

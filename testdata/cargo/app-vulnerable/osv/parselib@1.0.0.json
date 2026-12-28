@@ -1,0 +1,69 @@
+{
+  "vulns": [
+    {
+      "id": "GHSA-0000-0000-0001",
+      "aliases": [
+        "RUSTSEC-9999-0001"
+      ],
+      "summary": "parse_size panics on empty input",
+      "affected": [
+        {
+          "package": {
+            "name": "parselib",
+            "ecosystem": "crates.io"
+          },
+          "ranges": [
+            {
+              "type": "SEMVER",
+              "events": [
+                {
+                  "introduced": "0"
+                },
+                {
+                  "fixed": "1.0.1"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "RUSTSEC-9999-0001",
+      "aliases": [
+        "GHSA-0000-0000-0001"
+      ],
+      "summary": "parse_size panics on empty input",
+      "affected": [
+        {
+          "package": {
+            "name": "parselib",
+            "ecosystem": "crates.io"
+          },
+          "ranges": [
+            {
+              "type": "SEMVER",
+              "events": [
+                {
+                  "introduced": "0.0.0-0"
+                },
+                {
+                  "fixed": "1.0.1"
+                }
+              ]
+            }
+          ],
+          "ecosystem_specific": {
+            "affects": {
+              "arch": [],
+              "os": [],
+              "functions": [
+                "parselib::parse_size"
+              ]
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

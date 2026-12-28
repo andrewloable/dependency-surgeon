@@ -3,6 +3,33 @@
 All notable changes to this skill. Versions follow [Semantic Versioning](https://semver.org/);
 the current version is in `dependency-surgeon/VERSION`.
 
+## [0.2.0] - 2026-12-28
+
+### Added
+
+- JavaScript and TypeScript support, for projects with a `package-lock.json`.
+- .NET support, for C# projects with NuGet lock files.
+- Rust support, for projects that use cargo.
+- `--ecosystem` option of `surgeon`, for projects with several ecosystems.
+- `origin` in manifest entries of npm, NuGet and cargo: whether a package is public. Private names are
+  never looked up.
+- Ready-made helper programs for Linux, macOS and Windows, with checksums and build provenance. Anyone can
+  build them again and get the same bytes.
+- `--helper build` and `--helper download` in the installer. Go is no longer needed to use the skill on
+  other ecosystems.
+- Release workflow: a version tag runs all tests on three systems, then publishes.
+
+### Changed
+
+- The folder for copied code and the place of the manifest depend on the ecosystem.
+- `surgeon check` skips manifest entries of another ecosystem and says so.
+- `surgeon check` ends with exit code 2 when an entry could not be looked up because its origin is missing.
+
+### Fixed
+
+- `setup.sh` in Git Bash could delete the project copy it had just made when one skills folder was a link
+  to the other.
+
 ## [0.1.0] - 2026-12-28
 
 ### Added

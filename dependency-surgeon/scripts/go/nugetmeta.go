@@ -131,7 +131,8 @@ func describeNuget(d *Dependency) (set, error) {
 	}
 	d.Flags = flags.sorted()
 	if len(namespaces) == 0 {
-		namespaces.add(d.Module)
+		// Few packages have ".Core" in their namespaces.
+		namespaces.add(d.Module, strings.TrimSuffix(d.Module, ".Core"))
 	}
 	d.License, err = spec.license(d.Dir)
 	return namespaces, err

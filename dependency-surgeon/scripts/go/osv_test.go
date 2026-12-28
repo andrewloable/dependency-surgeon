@@ -265,3 +265,44 @@ func TestScanNoAdvisories(t *testing.T) {
 func TestScanOsvDirAndOfflineConflict(t *testing.T) {
 	surgeon(t, 2, "scan", "--dir", fixture(t, "app-mit/app"), "--offline", "--osv-dir", t.TempDir())
 }
+
+func TestParseAdvisoriesRustFunctions(t *testing.T) {
+	a, err := parseAdvisories([]byte(readFile(t, fixture(t, "cargo/app-fixed/osv/parselib@1.0.0.json"))), "parselib")
+	if err != nil {
+		t.Fatal(err)
+	}
+	equal(t, "number", len(a), 2)
+	equal(t, "first", []any{a[0].ID, a[0].Aliases, a[0].Fixed, a[0].Imports}, []any{"RUSTSEC-9999-0001", []string{"GHSA-0000-0000-0001"}, "1.0.1",
+		[]Import{{"parselib", []string{"parselib::parse_size"}}}})
+	equal(t, "second", []any{a[1].ID, a[1].Imports}, []any{"RUSTSEC-9999-0002", []Import{{"parselib", []string{"parselib::parse_duration"}}}})
+}
+
+func TestRustStatus(t *testing.T) {
+	for _, tt := range []struct {
+		symbol, function string
+		used             bool
+		want             string
+	}{
+		{"parselib::parse_size", "parselib::parse_size", true, "affected"},
+		{"time::*", "time::at", true, "affected"},
+		{"time::OffsetDateTime", "time::OffsetDateTime::now_local", true, "affected"},
+		{"time::at::x", "time::at", true, "affected"},
+		{"time::a", "time::at", true, "check_by_hand"},
+		{"parselib::format_size", "parselib::parse_size", true, "check_by_hand"},
+		{"parselib::parse_size", "parselib::parse_size", false, "not_affected"},
+	} {
+		crate, _, _ := strings.Cut(tt.function, "::")
+		got := rustStatus(Advisory{Imports: []Import{{crate, []string{tt.function}}}}, &Dependency{Used: tt.used, Symbols: []string{tt.symbol}})
+		equal(t, tt.symbol+" "+tt.function, got, tt.want)
+	}
+}
+
+func TestGoAdvisoriesUnchanged(t *testing.T) {
+	a, err := parseAdvisories([]byte(readFile(t, fixture(t, "app-fixed/osv/example.com_parselib@v1.0.0.json"))), "example.com/parselib")
+	if err != nil {
+		t.Fatal(err)
+	}
+	equal(t, "ids", []string{a[0].ID, a[1].ID}, []string{"GO-9999-0001", "GO-9999-0002"})
+	equal(t, "symbols", []any{a[0].Imports, a[1].Imports}, []any{[]Import{{"example.com/parselib", []string{"ParseSize"}}},
+		[]Import{{"example.com/parselib", []string{"ParseDuration"}}}})
+}

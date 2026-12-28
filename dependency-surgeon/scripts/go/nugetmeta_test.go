@@ -200,3 +200,12 @@ func TestNugetNamespacePrefix(t *testing.T) {
 	res, _ := scanDir(t, dir)
 	equal(t, "used", []bool{dependency(t, res, "Example.Mini", "").Used, dependency(t, res, "Example.MiniLib", "").Used}, []bool{false, true})
 }
+
+func TestNugetCoreNamespace(t *testing.T) {
+	dir := nugetProject(t, `"net8.0": {"Example.Slug.Core": {"type": "Direct", "resolved": "1.0.0"}}`)
+	write(t, "using Example.Slug;\n", dir, "A.cs")
+	packages := t.TempDir()
+	write(t, "", packages, "example.slug.core", "1.0.0", "lib", "net8.0", "Example.Slug.Core.dll")
+	res, _ := scanWith(t, dir, "--offline", "--packages-dir", packages)
+	equal(t, "used", one(t, res).Used, true)
+}

@@ -16,8 +16,10 @@ type lang struct {
 	source       func(name string) bool  // is this a source file
 	prepare      func(src []byte) []byte // blanks out what does not count as a mention
 	declPatterns []declPattern
-	longPatterns []declPattern // like declPatterns, but a match can go on after the line
-	keywords     set           // a match with one of these words is no declaration
+	longPatterns []declPattern                  // like declPatterns, but a match can go on after the line
+	keywords     set                            // a match with one of these words is no declaration
+	ignoreNames  set                            // never reported
+	ignoreLines  func(text []byte) map[int]bool // lines whose declarations are never reported
 	// exempt returns the parts of a file whose mentions do not count for what the file
 	// itself declares; nil when there are none.
 	exempt func(text []byte) []byte
@@ -126,11 +128,15 @@ func findUnusedNames(l lang, dir, root string, skipDir func(rel string) bool) ([
 		var declared []Unused
 		own := map[string]int{} // mentions that are no use of the name
 		text := string(files[rel])
+		var ignored map[int]bool
+		if l.ignoreLines != nil {
+			ignored = l.ignoreLines(files[rel])
+		}
 		for n, start := 1, 0; start < len(text); n++ {
 			end := lineEnd(files[rel], start)
 			find := func(patterns []declPattern, text string) {
 				for _, p := range patterns {
-					if m := p.re.FindStringSubmatch(text); m != nil && !l.hasKeyword(m[0]) {
+					if m := p.re.FindStringSubmatch(text); m != nil && !l.hasKeyword(m[0]) && !l.ignoreNames[m[1]] && !ignored[n] {
 						declared = append(declared, Unused{m[1], p.kind, rel, n})
 						own[m[1]]++
 					}
@@ -192,10 +198,11 @@ func blankComments(src []byte, nested bool) []byte {
 	return out
 }
 
-var jsUnclearSlash = regexp.MustCompile(`[)}]\s*/`)
+var jsUnclearSlash = regexp.MustCompile(`(?:[)}]|\+\+|--|[\w$\])]\s*!|\b(?:of|await|yield))\s*/`)
 
-// jsText returns JS/TS source without its comments. After a closing bracket a slash can be a
-// division or start a regular expression, and only a parser can tell. A wrong guess could take
+// jsText returns JS/TS source without its comments. After a closing bracket, ++, a
+// ! that ends a TS expression or a word such as "of" a slash can be a division or start a
+// regular expression, and only a parser can tell. A wrong guess could take
 // code for a comment, so such a file is returned as it is: its comments then count as code.
 func jsText(src []byte) []byte {
 	if text := blankComments(src, false); !jsUnclearSlash.Match(text) {

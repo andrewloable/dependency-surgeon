@@ -1,6 +1,6 @@
 ---
 name: dependency-surgeon
-description: Removes third-party dependencies from an app for supply-chain safety. It deletes unused ones, replaces others with the standard library or a few lines of own code, or vendors a pruned, license-checked and security-checked copy of only the code in use, and verifies every change against the test suite. It also audits dependencies without changing anything, and checks previously copied code for upstream security fixes. Use it when the developer asks to remove, reduce, vendor, inline or audit dependencies, to shrink the dependency tree, to reduce supply-chain risk, to stop removed dependencies from coming back, or to check vendored code for security fixes. Works on Go modules only for now.
+description: Removes third-party dependencies from an app for supply-chain safety. It deletes unused ones, replaces others with the standard library or a few lines of own code, or vendors a pruned, license-checked and security-checked copy of only the code in use, and verifies every change against the test suite. It also audits dependencies without changing anything, and checks previously copied code for upstream security fixes. Use it when the developer asks to remove, reduce, vendor, inline or audit dependencies, to shrink the dependency tree, to reduce supply-chain risk, to stop removed dependencies from coming back, or to check vendored code for security fixes. Works on Go modules, JavaScript and TypeScript (npm), .NET (NuGet) and Rust (cargo).
 ---
 
 # dependency-surgeon

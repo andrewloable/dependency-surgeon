@@ -145,7 +145,7 @@ func TestNugetOrigin(t *testing.T) {
 		t.Fatal(err)
 	}
 	for id, want := range map[string]origin{
-		"x.public": public, "X.Corp": private, "X.Folder": private, "X.Missing": private, "X.Gone": unknownOrigin,
+		"x.public": public, "X.Corp": private, "X.Folder": unknownOrigin, "X.Missing": private, "X.Gone": unknownOrigin,
 	} {
 		equal(t, id, originOf(id), want)
 	}
@@ -184,4 +184,31 @@ func TestNugetSeveralVersions(t *testing.T) {
 	equal(t, "packages", modules(res), []string{"X.One 1.0.0", "X.One 2.0.0", "X.Two 1.0.0"})
 	equal(t, "direct", dependency(t, res, "X.Two", "").Direct, false)
 	equal(t, "one version keeps X.Two", dependency(t, res, "X.One", "1.0.0").OnlyNeededByThis, []string{})
+}
+
+func TestNugetProjectWithoutLock(t *testing.T) {
+	const reference = `<Project><ItemGroup><PackageReference Include="Hidden" Version="1.0.0" /></ItemGroup></Project>`
+	for file, code := range map[string]int{"src/B.csproj": 2, "packages/B/B.csproj": 2, "packages/B/bin/B.csproj": 0} {
+		dir := nugetProject(t, "")
+		write(t, reference, dir, file)
+		_, errOut := surgeon(t, code, "check", "--offline", "--dir", dir, "--manifest", manifestFile(t, `{"version": 1}`))
+		equal(t, file+" is named", strings.Contains(errOut, "B.csproj"), code == 2)
+		write(t, `{"version": 1, "dependencies": {}}`, dir, filepath.Dir(file), "packages.B.lock.json")
+		surgeon(t, 0, "check", "--offline", "--dir", dir, "--manifest", manifestFile(t, `{"version": 1}`))
+	}
+	dir := nugetProject(t, "")
+	write(t, `<Project><!-- <PackageReference Include="Old" /> --></Project>`, dir, "a", "A.csproj")
+	write(t, `<package />`, dir, "packages", "x", "1.0.0", "x.nuspec")
+	write(t, reference, dir, "packages", "x", "1.0.0", "content", "C.csproj")
+	surgeon(t, 0, "check", "--offline", "--dir", dir, "--manifest", manifestFile(t, `{"version": 1}`))
+}
+
+func TestNugetLockPathTraversal(t *testing.T) {
+	for _, entry := range []string{
+		`"../../x": {"type": "Direct", "resolved": "1.0.0"}`, `"x": {"type": "Direct", "resolved": "../../1.0.0"}`,
+		`"..": {"type": "Direct", "resolved": "1.0.0"}`, `"C:": {"type": "Direct", "resolved": "1.0.0"}`, `"x": {"type": "Direct"}`,
+	} {
+		_, errOut := surgeon(t, 2, "scan", "--offline", "--dir", nugetProject(t, `"net8.0": {`+entry+`}`))
+		contains(t, errOut, "not a package id")
+	}
 }

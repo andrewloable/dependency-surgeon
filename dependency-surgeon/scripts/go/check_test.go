@@ -140,7 +140,7 @@ func TestCheckOriginNotRecorded(t *testing.T) {
 		manifest := manifestFile(t, `{"version": 1, "entries": [{"ecosystem": "npm", "module": "gone", "version": "1.0.0", "origin": "`+recorded+`",
 			"mode": "reimplemented", "path": "x"}]}`)
 		var out, errOut bytes.Buffer
-		equal(t, "exit code", run([]string{"check", "--manifest", manifest, "--dir", npmProjectDir(t, `"": {}`)}, &out, &errOut), 0)
+		equal(t, "exit code", run([]string{"check", "--manifest", manifest, "--dir", npmProjectDir(t, `"": {}`)}, &out, &errOut), map[bool]int{true: 2}[recorded == ""])
 		equal(t, "skipped", strings.Contains(out.String(), `"skipped"`), skipped != "")
 		contains(t, out.String(), skipped)
 		equal(t, "requests for "+recorded, len(*seen), map[bool]int{true: 1}[recorded == "public"])

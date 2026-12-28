@@ -37,8 +37,7 @@ say so and stop.
 ## Setup
 
 1. `node --version` and `npm --version`. When one is missing, stop and tell the developer.
-2. Get the helper as in `go.md`, "Setup", step 2. It is one program for all ecosystems. Below,
-   `surgeon` stands for it.
+2. Get the helper program `surgeon`: see `references/helper.md`.
 3. No other tool is needed.
 
 ## 1. Preflight
@@ -277,6 +276,7 @@ Add one item to `entries` per dependency. `packages` has one item per copied fil
   "ecosystem": "npm",
   "module": "parselib",
   "version": "1.0.0",
+  "origin": "public",
   "mode": "vendored",
   "license": "MIT",
   "date": "2026-12-28",
@@ -286,6 +286,11 @@ Add one item to `entries` per dependency. `packages` has one item per copied fil
   "applied_fixes": []
 }
 ```
+
+`origin` is `public` when `resolved` of the package in `package-lock.json`, as it was before the
+removal, starts with `https://registry.npmjs.org/`; otherwise it is `private`. A private name is never
+sent anywhere. Without the field an online
+`surgeon check` cannot look the entry up, and ends with exit code 2.
 
 For a dependency that was replaced (Path B), `mode` is `reimplemented`, `path` is the file or
 folder of the replacement, and `packages` is `[]`. When the file exists, add items to its lists,

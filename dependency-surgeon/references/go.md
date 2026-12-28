@@ -23,13 +23,7 @@ Conventions:
 ## Setup
 
 1. `go version`. When `go` is missing, stop and tell the developer.
-2. Build the helper once. Run it as a program, not with `go run`, which hides the exit code.
-
-   ```
-   (cd <skill>/scripts/go && go build -o <temp>/surgeon .)
-   ```
-
-   On Windows name the file `surgeon.exe`. Below, `surgeon` stands for `<temp>/surgeon`.
+2. Get the helper program `surgeon`: see `references/helper.md`.
 3. `deadcode` and `govulncheck` must be on the PATH. Both come from the Go team, run only on
    this machine, and never enter the app. When one is missing, ask the developer, then install
    it. This needs network access once:
@@ -344,7 +338,7 @@ govulncheck ./...
 <path>/surgeon check
 ```
 
-`surgeon` is built in CI from the copy of the skill in the project, as in Setup. Ask the
+`references/helper.md` says how CI gets `surgeon`. Ask the
 developer before you edit a CI file.
 
 ### The report

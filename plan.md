@@ -1,0 +1,516 @@
+# dependency-surgeon: implementation plan
+
+An agent skill that removes as many of an app's dependencies as it can. It works out which
+library code the app really uses and replaces the dependency with the standard library, a few
+lines of the app's own code, or a pruned copy of that library code, as far as the license and
+the size of the job allow. Every change is checked against the test suite, and all code
+derived from a library is security-checked. Go comes first; JS/TS, Rust and .NET follow.
+
+## Decisions taken
+
+| Question | Decision |
+|---|---|
+| Ecosystem | Go modules first; JS/TS, Rust and .NET later (see "Later ecosystems") |
+| Aim | Remove as many dependencies as possible; keeping one needs a stated reason |
+| Security | Every piece of code derived from a library is security-checked, every time |
+| Packaging | Bare skill folder (`SKILL.md` plus `scripts/`) in the open Agent Skills format, copied into the agent's skills folder |
+| Agents | Any AI coding agent: Claude Code, OpenAI Codex, Gemini CLI and others (see "Agent compatibility") |
+| Division of work | Scripts find the facts; the agent does the cutting |
+| Call sites without tests | Write characterization tests against the original library first |
+
+## Goal: no code arrives from outside without being read
+
+The purpose is supply-chain safety. Every module in `go.mod` is code maintained by someone
+else, and each version bump can bring in code nobody on the project has read. The skill
+removes those modules, so that the only third-party code left is a small, frozen copy inside
+the repository that a person has reviewed.
+
+The measure of success is the number of third-party modules left in `go.mod`, the target
+being zero. For each module that stays, the report gives the reason.
+
+What this does and does not protect against, which the skill states in its report:
+
+- **Protects:** a later malicious or compromised release, a hijacked maintainer account, a
+  new transitive dependency appearing in an update. Frozen code cannot change by itself.
+- **Does not protect:** code that is already malicious in the version being copied. That is
+  why derived code is always security-checked (step 7) and has to be small enough to read.
+- **Costs:** frozen code receives no upstream security fixes, and `govulncheck` no longer
+  sees it. The upstream fix check (step 9) covers this: it looks for fixes and ports the
+  ones that apply to the copied code.
+
+Binary size is a side effect, not the goal: the Go linker already drops unreachable
+functions, so it is reported as measured, without promising a reduction.
+
+## Approach: copy, then prune
+
+Extracting a slice upwards from the call sites is fragile: one missed type and nothing
+compiles. The skill does the reverse, so the code compiles at every step:
+
+1. Copy the imported packages of the dependency, whole, into the app.
+2. Rewrite the import paths.
+3. Delete what is unreachable, in small rounds, building and testing after each round.
+
+Reachability comes from existing tools, not from a slicer written for this project:
+
+- `deadcode` (golang.org/x/tools/cmd/deadcode) reports unreachable functions from the app's
+  `main` packages, and with `-test` from its tests. Its `-filter` flag points it at the
+  dependency before anything is copied, which gives the size estimate for free.
+- One small helper reports package-level types, variables and constants in the copied tree
+  that nothing refers to (`deadcode` covers functions only).
+
+## Workflow the skill follows
+
+### 1. Preflight
+
+- The working tree must be clean; if not, stop and say so. The skill never commits or pushes.
+- Record the baseline: `go build ./...`, `go vet ./...`, `go test ./... -count=1` must all
+  pass. If the baseline is red, stop.
+- Record module count (`go list -m all`) and binary size for each `main` package.
+- Read the app's own license from its `LICENSE` file. If there is none, ask the developer.
+- Ask the developer which `GOOS/GOARCH` targets the app ships for (default: the current one).
+- Run `govulncheck ./...` now, while it can still see every module, and save the result.
+- If `internal/thirdparty/manifest.json` already exists, run the upstream fix check (step 9)
+  on it before anything else. Earlier derived code is re-checked on every run.
+
+### 2. Scan
+
+`scripts/go/surgeon scan` writes one JSON record per direct dependency:
+
+- whether the app uses it at all (unused ones are simply removed);
+- known advisories for the pinned version, and whether they touch symbols the app reaches;
+- module path, version, directory in the module cache;
+- packages the app imports from it, and the exported symbols the app refers to;
+- size: total lines, and lines still reachable (from `deadcode -filter`);
+- transitive modules that only this dependency needs (they leave with it);
+- license files found, the SPDX guess, per-file license headers, and any `NOTICE` file;
+- risk flags: cgo, assembly, `unsafe`, `reflect`, `init()` with side effects (driver or
+  codec registration), `//go:linkname`, `//go:embed`, generated code, build-tagged files.
+
+### 3. License gate
+
+| License found | What the skill does |
+|---|---|
+| MIT, BSD, ISC, Unlicense, 0BSD | Copying allowed. Keep copyright and license text. |
+| Apache-2.0 | Copying allowed. Keep license, `NOTICE`, and mark changed files. **Ask** if the app's license is GPL-2.0-only (known conflict). |
+| MPL-2.0 | **Ask.** Copied files stay under MPL, file by file; they must not be merged into the app's own files. |
+| LGPL, GPL, AGPL, SSPL, BUSL, other copyleft or source-available | **Ask.** Default answer offered: do not copy; reimplement or keep. |
+| No license, unknown, custom, several conflicting | **Ask.** Default answer offered: do not copy. |
+
+Rules that hold in every row:
+
+- The developer decides whenever the row says ask, and whenever the detected license does not
+  match the app's license cleanly. The skill presents the license text location, the issue in
+  one or two sentences, and the options: copy, reimplement, keep, skip. It never decides alone.
+- The skill states that this is not legal advice.
+- Copied files keep their original headers. The license text goes next to the copied code,
+  and one entry is added to `THIRD_PARTY_NOTICES.md` (module, version, license, source URL).
+
+### 4. Complexity gate
+
+Every dependency goes down the same ladder, and the skill stops at the first rung that works.
+The aim is to remove it; the rungs only differ in how.
+
+1. **Delete** when nothing in the app uses it.
+2. **Replace with the standard library** when the standard library already does the job.
+3. **Reimplement** when the app uses a handful of symbols and a few lines of own code cover
+   them. Rungs 2 and 3 are tried before copying: they leave no third-party code at all.
+4. **Vendor the slice** when the reachable code is small and no hard risk flag is set.
+5. **Ask before keeping.** Keeping a dependency is the exception and is always the
+   developer's decision. The skill raises it when the reachable code, including the
+   transitive modules that must come along, is too large to review; when the code uses cgo,
+   assembly or `//go:linkname`; or when it is security-sensitive and fixed often (crypto,
+   TLS, auth, parsers of untrusted input), where losing upstream fixes can cost more than
+   the supply-chain risk removed. The skill shows both risks and the numbers, and asks.
+
+A version with a known advisory that touches reachable code is never copied as it is: the
+skill moves to the fixed version first, or asks.
+
+The developer can name the rung for a dependency ("vendor this one, do not reimplement").
+The license gate and the security check still apply.
+
+The reachable-line count includes transitive modules, because they are removed too.
+Starting thresholds, kept as plain values at the top of `SKILL.md` so they can be tuned:
+vendor without asking up to about 1,500 reachable lines; above that, ask, since the limit is
+how much code the developer is willing to read.
+
+### 5. Coverage of the call sites
+
+- Run `go test -coverprofile` and check that the lines calling the dependency are covered.
+- Where they are not, write characterization tests that pin the current behaviour, and run
+  them against the **original** library. They must pass before any code is moved.
+
+### 6. Surgery, one dependency at a time
+
+Path A, vendor the slice:
+
+1. Copy the imported packages to `internal/thirdparty/<module path>/`.
+2. Rewrite imports in the app and inside the copied code. Build and test.
+3. Prune in rounds: delete what `deadcode` and the helper report, build, test, repeat until
+   nothing more is reported. A function is deleted only when it is dead for every target.
+   Files that build only for platforms outside the target list are left untouched.
+4. Never delete `init()` functions, registration calls, or anything reached by `reflect`
+   without asking.
+5. Transitive modules needed by the surviving code are treated the same way, deepest first:
+   each passes the license gate, is copied, and is pruned. Pruning the parent first often
+   removes the need for them entirely. A transitive module that cannot be copied (license,
+   cgo) is reported and the developer decides whether the parent stays a dependency.
+6. `go mod tidy`, then the full baseline again. The module must be gone from `go.mod` and
+   `go.sum`.
+
+The code is copied from the module cache at the version pinned in `go.sum`, never from a
+fresh download.
+
+Path B, reimplement (also the path when the license forbids copying):
+
+1. Write the replacement from the documented behaviour (package docs, README, the relevant
+   standard) and from the characterization tests. Do not paste or paraphrase library source.
+2. Prefer the standard library; otherwise the minimum own code.
+3. `go mod tidy`, then the full baseline again.
+
+If any step leaves the build or tests red and a fix is not obvious, undo the changes for this
+dependency and report it as "kept, with the reason".
+
+Checkpoints make that undo possible without committing. After each dependency is finished
+and verified, the skill stages everything (`git add -A`); the developer is told at the start
+that the index is used this way. A failed pass is undone by restoring the working tree from
+the index and removing the files that pass created. Because the tree was clean at preflight,
+only the skill's own files are touched.
+
+The skill works through the whole dependency list this way, easiest first, one dependency at
+a time so that each change can be reviewed and undone separately.
+
+### 7. Security check of the derived code (always, never skipped)
+
+This runs on every piece of code that came out of step 6, whether copied or reimplemented,
+and again on every fix ported in step 9. A pass is not done until it has run and the
+developer has seen the findings.
+
+- **Malicious behaviour** (copied code): network access, process execution, file writes
+  outside expected paths, reading of environment variables or credentials, `init()`
+  functions, `unsafe`, encoded or obfuscated blobs, anything unrelated to what the library
+  claims to do.
+- **Known vulnerabilities**: the advisories from the scan, matched against the symbols that
+  survived. For reimplemented code, the advisories of the replaced library are read as a list
+  of mistakes not to repeat.
+- **Weaknesses in the code itself**: missing input validation, injection, path traversal,
+  unbounded reads or allocations, integer overflow, weak or home-made crypto, races, errors
+  that are ignored. Reimplemented code gets the hardest look here: it is new, and it has not
+  had the years of use the library had.
+- **Damage done by pruning**: a removed `init()`, default, or validation step that the kept
+  code relied on for safety.
+- **Tools**: `go vet` and `go test -race` on the derived packages, in addition to the
+  agent's reading.
+
+Findings are listed with file and line and a severity. Anything serious stops the pass and
+goes to the developer: fix it, keep the dependency instead, or accept it with a written
+reason that is stored in the manifest.
+
+### 8. Record and report
+
+- `internal/thirdparty/manifest.json`: ecosystem, module, version, license, date, which
+  packages were copied, which symbols were kept, the security findings and how each was
+  settled, and which upstream fixes have been applied since. For a reimplemented dependency
+  it records the module and version that was replaced. This file is the input of the
+  upstream fix check (step 9).
+- Final report: third-party modules before and after, and the reason for each one that
+  remains; per dependency, the verdict and why; the security findings; third-party lines before
+  and after; binary size before and after; tests added; every question asked and the answer
+  given.
+- Changes are left in the working tree for the developer to review and commit.
+
+### 9. Upstream fix check (at the start of every run, and on demand)
+
+A second mode of the skill, for code that was copied earlier. It answers two questions for
+each manifest entry: has upstream fixed a security problem since the copy, and does the fix
+touch code that survived in the slice?
+
+1. **Find advisories.** `scripts/go/surgeon check` asks the OSV database (which carries the Go
+   vulnerability database) for advisories on each module at its recorded version. Go
+   advisories name the affected symbols, so each one is sorted into:
+   - **affected**: a named symbol is among the kept symbols;
+   - **not affected**: the vulnerable code was pruned away;
+   - **check by hand**: the advisory names no symbols, or the entry is a reimplementation
+     (the same logic mistake may or may not have been repeated).
+2. **Find silent fixes.** Many security fixes ship without an advisory. On request, the
+   skill downloads the latest upstream version into the module cache (not into the app) and
+   lists the upstream changes that touch kept symbols, with the commit or release notes
+   where available. This is a list for the developer to read, not a verdict.
+3. **Decide whether the fix can be applied.** For each affected item the agent compares the
+   copied version with the fixed version, limited to the kept code. The fix is applicable
+   when it changes only code that exists in the slice and needs nothing that was pruned or
+   any new module. Otherwise the skill reports what else the fix needs and asks: bring the
+   extra code in, re-copy the package from the fixed version, or leave it.
+4. **Apply.** The agent ports the change by hand, because the pruned copy no longer matches
+   upstream line for line. The incoming change is new outside code, so it gets the same
+   security check as in step 7 and the developer sees the diff. Where upstream added a test
+   for the fix, that test is ported first and must fail before the fix and pass after it.
+5. **Verify and record.** Full baseline again; the manifest entry gets the advisory ID and
+   the upstream version the fix came from.
+
+`surgeon check` exits non-zero when anything is affected, so it can also run in CI or on a
+schedule without the agent. Only public module paths and versions are sent to OSV.
+
+## Repository layout
+
+```
+dependency-surgeon/
+  SKILL.md              the workflow above, in language-neutral terms; thresholds at the top
+  references/
+    licenses.md         the license table and the wording of each question
+    security-check.md   the step 7 checklist
+    go.md               Go commands for each step, and the Go pitfalls: init side
+                        effects, build tags, reflect, cgo, linkname, embed
+  scripts/
+    go/
+      go.mod
+      main.go           "surgeon scan", "surgeon unused" and "surgeon check"
+      main_test.go
+testdata/
+  app-vulnerable/       library version with a saved advisory on a function the app uses
+  app-weak-reimpl/      tiny library that validates its input; a reimplementation that
+                        drops the validation must be caught
+  app-mit/              tiny app + local MIT library, 2 of 20 functions used
+  app-gpl/              same, library under GPL
+  app-nolicense/        same, library without a license file
+  app-init/             library that registers itself in init()
+  app-untested/         call site with no test
+  app-transitive/       library that needs a second library for the used functions
+  app-suspicious/       library whose used function also makes a network call
+  app-fixed/            copied slice + manifest; library v1.0.0 and fixed v1.0.1;
+                        saved advisories: one on a kept symbol, one on a pruned symbol
+README.md               install and usage
+```
+
+Fixtures use `replace` directives pointing at local folders, so the tests need no network.
+
+## Agent compatibility
+
+The skill must work with any AI coding agent, whichever company's model drives it. Three
+things make that true:
+
+- **Format.** The skill is a folder with a `SKILL.md` whose front matter has only `name`
+  (equal to the folder name) and `description` (at most 1024 characters). This is the open
+  Agent Skills format, which Claude Code, OpenAI Codex, Gemini CLI and many other agents load.
+- **Neutral text.** `SKILL.md` and the reference files name no vendor, model or agent
+  product, and no tool that only one agent has. They need four abilities: read files, run
+  shell commands, edit files, ask the developer a question and wait. Questions are plain
+  text with numbered options. Paths to the skill's own files are relative to the skill
+  folder. Nothing depends on sub-agents.
+- **Neutral helper.** `surgeon` is an ordinary command-line program with JSON output.
+
+Where the folder goes (paths as documented by each agent in December 2026; they change):
+
+| Agent | In one project | For every project of the user |
+|---|---|---|
+| Claude Code | `.claude/skills/` | `~/.claude/skills/` |
+| OpenAI Codex | `.agents/skills/` | `~/.agents/skills/` |
+| Gemini CLI | `.gemini/skills/` or `.agents/skills/` | `~/.gemini/skills/` or `~/.agents/skills/` |
+| Another agent with skill support | its skills folder | its user skills folder |
+| An agent without skill support | any folder, for example `.agents/skills/`, plus a pointer in the project's agent instruction file | not applicable |
+
+The pointer for the last row is two lines in the file the agent reads at start (for many
+agents `AGENTS.md`): when asked to remove dependencies or to check copied code for security
+fixes, read `<folder>/dependency-surgeon/SKILL.md` and follow it.
+
+A chat-only model with no access to files or a shell cannot run the skill.
+
+## Helper commands and data formats
+
+The helper `surgeon` lives in `dependency-surgeon/scripts/go/` and uses the Go standard
+library only. It gets its facts from `go list`, from parsing source with `go/parser`, and
+from `deadcode` when that is on the PATH. All commands print JSON on standard output. Exit
+codes: 0 success, 1 `check` found affected code, 2 error.
+
+| Command | Purpose |
+|---|---|
+| `surgeon scan [--dir APP] [--osv-dir DIR] [--offline]` | One record per third-party module of the app |
+| `surgeon unused --dir DIR` | Package-level types, variables and constants under DIR that nothing in the module refers to |
+| `surgeon symbols --dir DIR --import-path PATH` | Functions and methods declared under DIR, in advisory notation (`Func`, `Type.Method`) |
+| `surgeon check [--manifest FILE] [--osv-dir DIR]` | Advisories for each manifest entry, sorted by whether kept code is affected |
+
+Advisories come from `POST https://api.osv.dev/v1/query`. With `--osv-dir DIR` they are read
+from `DIR/<module path with "/" replaced by "_">@<version>.json` instead (same JSON as the
+service returns; a missing file means no advisories). `--offline` skips advisories. Modules
+matched by `go env GOPRIVATE` are never sent.
+
+Fixtures live in `testdata/<fixture>/`, each with an `app/` folder (module `example.com/app`)
+and one or more library folders joined by `replace` directives. Fake advisory IDs use the
+form `GO-9999-000N`.
+
+`surgeon scan` output:
+
+```json
+{
+  "ecosystem": "go",
+  "app_module": "example.com/app",
+  "deadcode_available": true,
+  "dependencies": [
+    {
+      "module": "example.com/minilib",
+      "version": "v1.0.0",
+      "dir": "<folder holding the module source>",
+      "direct": true,
+      "used": true,
+      "test_only": false,
+      "packages": ["example.com/minilib"],
+      "packages_in_build": ["example.com/minilib"],
+      "symbols": ["example.com/minilib.Slugify", "example.com/minilib.Truncate"],
+      "lines_total": 120,
+      "lines_imported": 120,
+      "lines_reachable": 25,
+      "only_needed_by_this": [],
+      "license": {
+        "files": ["LICENSE"],
+        "notice_files": [],
+        "spdx": "MIT",
+        "category": "permissive",
+        "header_spdx": []
+      },
+      "flags": [],
+      "advisories": [
+        {
+          "id": "GO-9999-0001",
+          "aliases": [],
+          "summary": "text",
+          "fixed": "1.0.1",
+          "imports": [{"path": "example.com/minilib", "symbols": ["Slugify"]}],
+          "status": "affected"
+        }
+      ]
+    }
+  ]
+}
+```
+
+- `packages` are the ones the app imports itself; `packages_in_build` are all packages of
+  the module that end up in the build, including those reached through other libraries.
+- `lines_reachable` is `null` when `deadcode` is missing or cannot run. When it ran and
+  failed, a top-level `deadcode_error` holds the first line of its error output.
+- A fixture with a newer library version keeps it in a sibling folder (`lib-fixed`,
+  `lib-v1.0.1`), because `example.com` modules cannot be downloaded.
+- `license.spdx` is an SPDX identifier, or `none`, `unknown`, `multiple`. `category` is
+  `permissive` (MIT, BSD-2-Clause, BSD-3-Clause, ISC, 0BSD, Unlicense, Apache-2.0) or `ask`.
+- `flags` values: `cgo`, `asm`, `unsafe`, `reflect`, `init`, `linkname`, `embed`,
+  `generated`, `build_tags`, `net`, `exec`, `plugin`.
+- Advisory `status`: `affected`, `not_affected`, `check_by_hand`, or (in `check` only)
+  `fixed_locally`. In scan output `advisories` is `null` when the lookup was skipped
+  (`--offline` or a private module).
+
+`internal/thirdparty/manifest.json`:
+
+```json
+{
+  "version": 1,
+  "entries": [
+    {
+      "ecosystem": "go",
+      "module": "example.com/parselib",
+      "version": "v1.0.0",
+      "mode": "vendored",
+      "license": "MIT",
+      "date": "2026-12-28",
+      "path": "internal/thirdparty/example.com/parselib",
+      "packages": [{"path": "example.com/parselib", "symbols": ["ParseSize"]}],
+      "security_findings": [
+        {"severity": "low", "file": "parselib.go", "line": 12, "summary": "text", "resolution": "accepted: reason"}
+      ],
+      "applied_fixes": [
+        {"advisory": "GO-9999-0001", "from_version": "v1.0.1", "date": "2026-12-28"}
+      ]
+    }
+  ]
+}
+```
+
+`mode` is `vendored` or `reimplemented`. A reimplemented entry has `path` set to the file or
+folder of the replacement and an empty `packages` list.
+
+## Later ecosystems
+
+Go is built first. JS/TS, Rust and .NET follow, in an order still to be decided. To keep that
+cheap without building anything for it now:
+
+- `SKILL.md`, the license table, the security checklist and the manifest format name no
+  language. Everything Go-specific sits in `references/go.md` and `scripts/go/`.
+- Adding an ecosystem means adding `references/<name>.md`, `scripts/<name>/` and fixtures.
+  The workflow steps stay the same.
+- The manifest has an `ecosystem` field, and OSV already covers npm, crates.io and NuGet, so
+  the upstream fix check carries over.
+- No shared framework or plugin interface is written now. What the ecosystems really have in
+  common will be clear once the second one exists.
+
+What each one will need, as far as can be said today:
+
+| Ecosystem | Find usage and dead code with | Expected hard parts |
+|---|---|---|
+| JS/TS | TypeScript compiler API; bundler tree-shaking output | dynamic `require`, side-effect imports, install scripts, CommonJS/ESM mix, very deep transitive trees |
+| Rust | `cargo metadata`, compiler dead-code warnings on the copied crate | proc macros, `build.rs`, feature flags, trait and generic resolution |
+| .NET | Roslyn analysers, the IL trimmer's analysis | reflection, source generators, packages shipped only as binaries (no source to copy) |
+
+## Build order
+
+1. **Fixtures.** The ten test apps. Check: each one builds and its tests pass.
+2. **`surgeon scan`.** Check: `go test` in `scripts/go/` compares the JSON for each fixture
+   with the expected symbols, license guess, line counts, risk flags and advisories.
+3. **`surgeon unused`.** Check: on a fixture with the library copied in, it lists exactly the
+   unreferenced types, variables and constants.
+4. **`surgeon check`.** Check: against the saved advisories in `app-fixed`, served by a local
+   test server, it reports one affected and one not affected, and exits non-zero.
+5. **`SKILL.md` and references.** Check: the skill-reviewer pass, and a read-through against
+   this plan.
+6. **End-to-end runs on the fixtures.** Expected results:
+   - `app-fixed`: the fix for the kept symbol is ported with its test, the manifest records
+     the advisory, and the advisory on the pruned symbol is reported as not affected.
+   - `app-mit`: dependency gone from `go.mod`, slice under `internal/thirdparty`, license
+     kept, notices and manifest written, tests green.
+   - `app-gpl`: the skill asks; with the default answer nothing is copied.
+   - `app-nolicense`: the skill asks; with the default answer nothing is copied.
+   - `app-init`: the `init()` registration survives pruning.
+   - `app-untested`: a characterization test is written before any change.
+   - `app-transitive`: both modules are gone from `go.mod`; both appear in the manifest.
+   - `app-suspicious`: the security check reports the network call and the skill stops to
+     ask.
+   - `app-vulnerable`: the vulnerable version is not copied as it is; the skill moves to the
+     fixed version or asks.
+   - `app-weak-reimpl`: the security check flags a reimplementation that lacks the input
+     validation, and the pass does not finish until it is added.
+7. **One real project.** Run on a real Go app, tune the thresholds, fix what breaks.
+8. **README.**
+
+## Defaults chosen without asking (change any of these)
+
+- Copied code lives in `internal/thirdparty/`, not `vendor/`, which Go reserves for
+  `go mod vendor`.
+- The skill goes through all dependencies in one run, easiest first, one at a time with its
+  transitive modules. The developer can limit the run to chosen dependencies.
+- Keeping any dependency needs the developer's explicit answer.
+- Test-only dependencies are handled the same way, after the ones that ship in the binary.
+- The skill's own helper uses the standard library plus `deadcode` from the Go team's
+  x/tools. These run on the developer's machine during analysis and never enter the app.
+- The skill never commits; it leaves a reviewable diff.
+
+## Out of scope for v1
+
+- JS/TS, Rust and .NET support (planned next, see "Later ecosystems").
+- A standalone CLI or CI mode.
+- Automatic re-sync of copied code with every new upstream version. Only security fixes are
+  looked for, and each one is applied with the developer's review.
+- Call-graph analysis written from scratch; `deadcode` is used as it is.
+
+## Known limits
+
+- `deadcode` analyses one platform per run and needs a `main` package or tests as roots. A
+  pure library module with thin tests gets a weaker analysis; the skill says so and prunes
+  less.
+- Reflection and plugin loading can hide uses from static analysis. The test suite is the
+  last line of defence, which is why untested call sites get tests first.
+- License detection is a guess from file contents. Any doubt goes to the developer.
+- The security check is a careful reading plus tools, not a guarantee. Well-hidden malicious
+  code or a subtle flaw can pass it; a small slice only makes it easier to find.
+- Reimplemented code trades a supply-chain risk for the risk of a new bug. For anything
+  security-sensitive the skill asks before choosing that rung.
+- The upstream fix check runs only when someone runs it; schedule `surgeon check` in CI to
+  make it regular. It finds fixes that have an advisory reliably. Fixes without one show up
+  only in the list of upstream changes, which a person has to read.
+- A fix that landed in code the slice has changed heavily, or in a large upstream rewrite,
+  may not be portable. The skill then reports it and asks rather than forcing a patch.

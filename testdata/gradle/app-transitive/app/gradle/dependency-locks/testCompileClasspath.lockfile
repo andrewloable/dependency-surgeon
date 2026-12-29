@@ -1,0 +1,6 @@
+# This is a Gradle generated file for dependency locking.
+# Manual edits can break the build and are not advised.
+# This file is expected to be part of source control.
+com.example:baselib:1.0.0
+com.example:toplib-jvm:1.0.0
+com.example:toplib:1.0.0

@@ -1,0 +1,56 @@
+{
+  "vulns": [
+    {
+      "id": "GHSA-0000-0000-0001",
+      "aliases": [],
+      "summary": "Parse.size throws StringIndexOutOfBoundsException for empty input",
+      "affected": [
+        {
+          "package": {
+            "name": "com.example:parselib",
+            "ecosystem": "Maven"
+          },
+          "ranges": [
+            {
+              "type": "ECOSYSTEM",
+              "events": [
+                {
+                  "introduced": "0"
+                },
+                {
+                  "fixed": "1.0.1"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "GHSA-0000-0000-0002",
+      "aliases": [],
+      "summary": "Parse.duration throws StringIndexOutOfBoundsException for empty input",
+      "affected": [
+        {
+          "package": {
+            "name": "com.example:parselib",
+            "ecosystem": "Maven"
+          },
+          "ranges": [
+            {
+              "type": "ECOSYSTEM",
+              "events": [
+                {
+                  "introduced": "0"
+                },
+                {
+                  "fixed": "1.0.1"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

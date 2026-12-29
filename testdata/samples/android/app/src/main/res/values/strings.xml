@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Pondlog</string>
+    <string name="title_observations">Observations</string>
+    <string name="temperature">%1$.1f °C</string>
+    <string name="load_failed">Could not load the observations.</string>
+</resources>

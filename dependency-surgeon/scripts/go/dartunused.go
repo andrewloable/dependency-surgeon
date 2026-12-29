@@ -18,7 +18,7 @@ const (
 // when one is deleted. A named extension is not reported: its members are in use without its name.
 var dartLang = lang{
 	source:  func(name string) bool { return strings.HasSuffix(name, ".dart") },
-	prepare: dartMentions,
+	prepare: func(_ string, src []byte) []byte { return dartMentions(src) },
 	// The first pattern that finds a name on a line gives its kind.
 	declPatterns: []declPattern{
 		{"type", regexp.MustCompile(`^\s*(?:(?:abstract|sealed|base|interface|final|mixin)\s+)*class\s+([\w$]+)`)},

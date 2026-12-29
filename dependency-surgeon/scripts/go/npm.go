@@ -20,12 +20,28 @@ type npmEntry struct {
 	Resolved             string            `json:"resolved"`
 	Link                 bool              `json:"link"`
 	Dev                  bool              `json:"dev"`
+	Optional             bool              `json:"optional"`
 	HasInstallScript     bool              `json:"hasInstallScript"`
 	Bin                  map[string]string `json:"bin"`
 	Dependencies         map[string]string `json:"dependencies"`
 	DevDependencies      map[string]string `json:"devDependencies"`
 	OptionalDependencies map[string]string `json:"optionalDependencies"`
 	PeerDependencies     map[string]string `json:"peerDependencies"`
+
+	Extraneous bool `json:"extraneous"`
+
+	unread bool // the lockfile does not have all of this, and the package is not installed
+}
+
+// npmTreeItem is one item of the tree "dependencies", the other form of package-lock.json.
+type npmTreeItem struct {
+	Version      string                     `json:"version"`  // or the address of what is not from a registry
+	Resolved     any                        `json:"resolved"` // some files have false here
+	Dev          bool                       `json:"dev"`
+	Optional     bool                       `json:"optional"`
+	Extraneous   bool                       `json:"extraneous"`
+	Requires     map[string]json.RawMessage `json:"requires"`
+	Dependencies map[string]*npmTreeItem    `json:"dependencies"` // what is in its own node_modules
 }
 
 // npmNode is one installed package, the app itself or a workspace of it.
@@ -56,14 +72,17 @@ func loadNpm(dir string) (*npmProject, error) {
 		return nil, err
 	}
 	var lock struct {
-		LockfileVersion int                  `json:"lockfileVersion"`
-		Packages        map[string]*npmEntry `json:"packages"`
+		Packages     map[string]*npmEntry    `json:"packages"`
+		Requires     any                     `json:"requires"`
+		Dependencies map[string]*npmTreeItem `json:"dependencies"`
 	}
 	if err := json.Unmarshal(data, &lock); err != nil {
 		return nil, fmt.Errorf("package-lock.json: %w", err)
 	}
-	if lock.LockfileVersion < 2 || lock.Packages[""] == nil {
-		return nil, errors.New("package-lock.json version 1 is not supported; reinstall with npm 7 or newer")
+	// The form counts, not the number in lockfileVersion.
+	asTree := len(lock.Packages) == 0
+	if asTree && lock.Dependencies == nil && !emptyNpmLock(data) || !asTree && lock.Packages[""] == nil {
+		return nil, errors.New(`package-lock.json has an unknown form: neither "packages" with the app in it, nor a tree of "dependencies"`)
 	}
 	if data, err = os.ReadFile(filepath.Join(dir, "package.json")); err != nil {
 		return nil, err
@@ -74,6 +93,11 @@ func loadNpm(dir string) (*npmProject, error) {
 	}
 	if err := json.Unmarshal(data, &app); err != nil {
 		return nil, fmt.Errorf("package.json: %w", err)
+	}
+	if asTree {
+		if lock.Packages, err = npmTreePackages(dir, data, lock.Dependencies, lock.Requires == true); err != nil {
+			return nil, err
+		}
 	}
 
 	p := &npmProject{name: app.Name, scripts: app.Scripts, nodes: map[string]*npmNode{}}
@@ -109,7 +133,189 @@ func loadNpm(dir string) (*npmProject, error) {
 			n.module = n.entry.Name
 		}
 	}
+	if asTree {
+		return p, p.checkTree()
+	}
 	return p, nil
+}
+
+// emptyNpmLock reports whether a lockfile without packages is that of an app that needs none:
+// npm then writes only these fields.
+func emptyNpmLock(data []byte) bool {
+	var fields map[string]json.RawMessage
+	if json.Unmarshal(data, &fields) != nil || fields["lockfileVersion"] == nil {
+		return false
+	}
+	for name := range fields {
+		switch name {
+		case "name", "version", "lockfileVersion", "requires", "packages", "dependencies":
+		default:
+			return false
+		}
+	}
+	return true
+}
+
+// npmManifest is what the tree form of the lockfile leaves to the package.json of a package.
+type npmManifest struct {
+	Name                 string            `json:"name"`
+	Version              string            `json:"version"`
+	Bin                  json.RawMessage   `json:"bin"`
+	Gypfile              *bool             `json:"gypfile"`
+	Dependencies         map[string]string `json:"dependencies"`
+	DevDependencies      map[string]string `json:"devDependencies"`
+	OptionalDependencies map[string]string `json:"optionalDependencies"`
+	PeerDependencies     map[string]string `json:"peerDependencies"`
+}
+
+// readNpmManifest reads the package.json in dir, nil when there is none.
+func readNpmManifest(dir string) (*npmManifest, error) {
+	file := filepath.Join(dir, "package.json")
+	data, err := os.ReadFile(file)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	m := &npmManifest{}
+	// A field of an unexpected type stays empty, as in loadNpmPackage.
+	var odd *json.UnmarshalTypeError
+	if err := json.Unmarshal(withoutBOM(data), m); err != nil && !errors.As(err, &odd) {
+		return nil, fmt.Errorf("%s: %w", file, err)
+	}
+	return m, nil
+}
+
+// bins returns the commands of the package. One without a name has that of the package.
+func (m *npmManifest) bins() map[string]string {
+	var bins map[string]string
+	var file string
+	if json.Unmarshal(m.Bin, &file) == nil && file != "" {
+		return map[string]string{path.Base(m.Name): file}
+	}
+	if json.Unmarshal(m.Bin, &bins) != nil {
+		return nil
+	}
+	return bins
+}
+
+var npmArchive = regexp.MustCompile(`(?i)\.(?:tgz|tar\.gz|tar)$`)
+
+// npmTreePackages turns the tree form of the lockfile into the form with "packages". The tree
+// does not have everything: the needs of the app are in app, its package.json, and the peer
+// dependencies and commands of a package are in its own. withNeeds says that the tree has the
+// needs of the packages; the first files of this form do not.
+func npmTreePackages(dir string, app []byte, tree map[string]*npmTreeItem, withNeeds bool) (map[string]*npmEntry, error) {
+	root := npmManifest{}
+	if err := json.Unmarshal(app, &root); err != nil {
+		return nil, fmt.Errorf("package.json: %w", err)
+	}
+	packages := map[string]*npmEntry{"": {}}
+	root.complete(packages[""])
+	var add func(folder string, items map[string]*npmTreeItem) error
+	add = func(folder string, items map[string]*npmTreeItem) error {
+		for _, name := range sortedKeys(items) {
+			item := items[name]
+			if item == nil {
+				return fmt.Errorf("package-lock.json: nothing is known about %s", name)
+			}
+			key := path.Join(folder, "node_modules", name)
+			target, link := strings.CutPrefix(item.Version, "file:")
+			if link = link && !npmArchive.MatchString(target); link {
+				target = path.Clean(strings.ReplaceAll(target, "\\", "/")) // relative to the app
+				packages[key] = &npmEntry{Resolved: target, Link: true}
+				key = target
+			}
+			installed := filepath.Join(dir, filepath.FromSlash(key))
+			m, err := readNpmManifest(installed)
+			if err != nil {
+				return err
+			}
+			e := &npmEntry{Version: item.Version, Dev: item.Dev, Optional: item.Optional, Extraneous: item.Extraneous, unread: m == nil}
+			e.Resolved, _ = item.Resolved.(string)
+			if len(item.Requires) > 0 {
+				e.Dependencies = map[string]string{}
+				for name := range item.Requires {
+					e.Dependencies[name] = ""
+				}
+			}
+			switch real, alias := strings.CutPrefix(item.Version, "npm:"); {
+			case m == nil && link && !strings.HasPrefix(key, ".."):
+				return fmt.Errorf("package-lock.json names the folder %s, but there is no %s/package.json", key, key)
+			case m == nil && !link && !withNeeds && item.Requires == nil:
+				return fmt.Errorf("package-lock.json does not say what %s needs, and it is not installed: %s", name, runNpmInstall)
+			case link && m != nil:
+				e.Name, e.Version = m.Name, m.Version
+				m.complete(e)
+			case alias:
+				if at := strings.LastIndex(real, "@"); at > 0 {
+					e.Name, e.Version = real[:at], real[at+1:]
+				}
+			case strings.ContainsAny(item.Version, ":/"): // an archive, a web or a git address
+				if e.Resolved == "" {
+					e.Resolved = item.Version
+				}
+				if m != nil {
+					e.Name, e.Version = m.Name, m.Version
+				}
+			}
+			if m != nil && !link {
+				if !withNeeds && item.Requires == nil {
+					e.Dependencies = m.Dependencies
+				}
+				e.OptionalDependencies, e.PeerDependencies, e.Bin = m.OptionalDependencies, m.PeerDependencies, m.bins()
+				// npm builds such a package when it installs it.
+				_, err := os.Stat(filepath.Join(installed, "binding.gyp"))
+				e.HasInstallScript = err == nil && (m.Gypfile == nil || *m.Gypfile)
+			}
+			packages[key] = e
+			if err := add(key, item.Dependencies); err != nil {
+				return err
+			}
+		}
+		return nil
+	}
+	return packages, add("", tree)
+}
+
+// complete sets what a package.json says about the app, or about a folder that it refers to.
+func (m *npmManifest) complete(e *npmEntry) {
+	e.Bin, e.Dependencies, e.DevDependencies = m.bins(), m.Dependencies, m.DevDependencies
+	e.OptionalDependencies, e.PeerDependencies = m.OptionalDependencies, m.PeerDependencies
+}
+
+const runNpmInstall = `install the packages first, or write the lockfile again with "npm install --package-lock-only --ignore-scripts"`
+
+// checkTree returns an error when a need is known of which the tree form does not have the
+// package, and when the tree has a package without anything that is known to need it.
+func (p *npmProject) checkTree() error {
+	reached := p.reach(p.own, func(*npmNode) bool { return false })
+	unread := false
+	for _, key := range sortedKeys(p.nodes) {
+		n := p.nodes[key]
+		unread = unread || n.entry.unread && reached[n]
+		if n.entry.unread || strings.HasPrefix(n.key, "..") {
+			continue // what a folder outside needs can be installed there
+		}
+		lists := []map[string]string{n.entry.Dependencies}
+		if n.name == "" {
+			lists = append(lists, n.entry.DevDependencies)
+		}
+		for _, list := range lists {
+			for _, name := range sortedKeys(list) {
+				if _, optional := n.entry.OptionalDependencies[name]; !optional && p.resolve(n.key, name) == nil {
+					return fmt.Errorf("package-lock.json does not have %s, which %s names: run npm install", name, path.Join(n.key, "package.json"))
+				}
+			}
+		}
+	}
+	for _, key := range sortedKeys(p.nodes) {
+		if n := p.nodes[key]; unread && !reached[n] && !n.entry.Extraneous {
+			return fmt.Errorf("package-lock.json does not say what needs %s: %s", n.name, runNpmInstall)
+		}
+	}
+	return nil
 }
 
 // cutLast cuts s around the last sep.
@@ -184,7 +390,7 @@ func thirdPartyNames(nodes map[*npmNode]bool) set {
 }
 
 // guardNpm is the dependency guard for npm. It reads only package.json and the lockfile.
-func guardNpm(dir string, kept []Kept) (unlisted, keptUnused []string, err error) {
+func guardNpm(dir, _ string, kept []Kept) (unlisted, keptUnused []string, err error) {
 	p, err := loadNpm(dir)
 	if err != nil {
 		return nil, nil, err
@@ -363,6 +569,11 @@ func scanNpm(dir, _ string) (*ScanResult, error) {
 	p, err := loadNpm(dir)
 	if err != nil {
 		return nil, err
+	}
+	for _, key := range sortedKeys(p.nodes) {
+		if e := p.nodes[key].entry; e.unread && !e.Optional {
+			return nil, fmt.Errorf("package-lock.json does not say everything about %s, and %s is not installed: %s", p.nodes[key].name, p.nodes[key].name, runNpmInstall)
+		}
 	}
 	uses, err := p.uses(dir)
 	if err != nil {

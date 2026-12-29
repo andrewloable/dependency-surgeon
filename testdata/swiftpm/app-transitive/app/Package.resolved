@@ -1,0 +1,25 @@
+{
+  "object": {
+    "pins": [
+      {
+        "package": "baselib",
+        "repositoryURL": "https://github.com/example/baselib",
+        "state": {
+          "branch": null,
+          "revision": "0000000000000000000000000000000000000000",
+          "version": "1.0.0"
+        }
+      },
+      {
+        "package": "toplib",
+        "repositoryURL": "https://github.com/example/toplib",
+        "state": {
+          "branch": null,
+          "revision": "0000000000000000000000000000000000000000",
+          "version": "1.0.0"
+        }
+      }
+    ]
+  },
+  "version": 1
+}

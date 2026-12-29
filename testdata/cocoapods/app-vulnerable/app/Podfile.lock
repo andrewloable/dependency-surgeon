@@ -1,0 +1,16 @@
+PODS:
+  - ExampleParseLib (1.0.0)
+
+DEPENDENCIES:
+  - ExampleParseLib (~> 1.0)
+
+SPEC REPOS:
+  trunk:
+    - ExampleParseLib
+
+SPEC CHECKSUMS:
+  ExampleParseLib: ada444006ebeced0f303b0c64aa8059883ed27b5
+
+PODFILE CHECKSUM: ecfa5ceee12ea31cac162f2a431dfa80b09eeff8
+
+COCOAPODS: 1.17.0

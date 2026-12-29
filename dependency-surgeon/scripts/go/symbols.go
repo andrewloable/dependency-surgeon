@@ -15,7 +15,7 @@ import (
 func runSymbols(args []string, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("symbols", flag.ContinueOnError)
 	fs.SetOutput(stderr)
-	eco := fs.String("ecosystem", "go", "go, npm, nuget, cargo or pub")
+	eco := fs.String("ecosystem", "go", "go, npm, nuget, cargo, pub, gradle, swiftpm or cocoapods")
 	dir := fs.String("dir", "", "folder with the code (required)")
 	importPath := fs.String("import-path", "", "import path the folder has in the library (required)")
 	if err := fs.Parse(args); err != nil {

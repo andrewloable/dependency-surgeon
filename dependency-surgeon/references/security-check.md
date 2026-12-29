@@ -107,7 +107,7 @@ Write one finding per problem, with these fields:
 - `summary`: one sentence;
 - `resolution`: how it was settled.
 
-This is the shape of `security_findings` in `internal/thirdparty/manifest.json`. Store the
+This is the shape of `security_findings` in the manifest. Store the
 findings there and show them in the final report. Example:
 
 ```json
@@ -135,6 +135,10 @@ The security check found a problem in <module> <version>: <summary> (<file>:<lin
 3. Undo this pass
 4. Accept it, with a reason that I will record
 ```
+
+There is no default: wait for the answer. "Fix it" for malicious behaviour means that the code for it is
+removed, not repaired. Never recommend option 2 for it: the dependency has the same code. Say that the
+version in use should be reported to its maintainers and that what it could reach may be exposed.
 
 An accepted finding is stored with the reason as its `resolution`, for example
 `accepted: <reason>`. After a fix, run the check again on the changed code.

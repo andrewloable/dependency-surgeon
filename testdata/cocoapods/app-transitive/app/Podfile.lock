@@ -1,0 +1,20 @@
+PODS:
+  - ExampleBaseLib (1.0.0)
+  - ExampleTopLib (1.0.0):
+    - ExampleBaseLib (~> 1.0)
+
+DEPENDENCIES:
+  - ExampleTopLib (~> 1.0)
+
+SPEC REPOS:
+  trunk:
+    - ExampleBaseLib
+    - ExampleTopLib
+
+SPEC CHECKSUMS:
+  ExampleBaseLib: 17f26dbb840c36c00e0ac483769c69af6ebe42ed
+  ExampleTopLib: cde23ac8ea119b91bc4d04620948be5b0e885457
+
+PODFILE CHECKSUM: 60c1573c7b6dd8b02a731448b8b21119ce53b2bd
+
+COCOAPODS: 1.17.0

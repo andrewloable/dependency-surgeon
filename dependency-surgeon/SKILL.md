@@ -1,6 +1,6 @@
 ---
 name: dependency-surgeon
-description: Removes third-party dependencies from an app for supply-chain safety. It deletes unused ones, replaces others with the standard library or a few lines of own code, or vendors a pruned, license-checked and security-checked copy of only the code in use, and verifies every change against the test suite. It also audits dependencies without changing anything, and checks previously copied code for upstream security fixes. Use it when the developer asks to remove, reduce, vendor, inline or audit dependencies, to shrink the dependency tree, to reduce supply-chain risk, to stop removed dependencies from coming back, or to check vendored code for security fixes. Works on Go modules, JavaScript and TypeScript (npm), .NET (NuGet), Rust (cargo) and Dart and Flutter (pub).
+description: Removes third-party dependencies from an app for supply-chain safety. It deletes unused ones, replaces others with the standard library or a few lines of own code, or vendors a pruned, license-checked and security-checked copy of only the code in use, and verifies every change against the test suite. It also audits dependencies without changing anything, and checks previously copied code for upstream security fixes. Use it when the developer asks to remove, reduce, vendor, inline or audit dependencies, to shrink the dependency tree, to reduce supply-chain risk, to stop removed dependencies from coming back, or to check vendored code for security fixes. Works on Go modules, JavaScript and TypeScript (npm), .NET (NuGet), Rust (cargo), Dart and Flutter (pub), Kotlin, Java and Android (Gradle), and iOS and macOS apps (Swift Package Manager, CocoaPods).
 ---
 
 # dependency-surgeon
@@ -82,9 +82,12 @@ Find the ecosystem by the project file in the app's root folder:
 |---|---|---|
 | `go.mod` | Go | `references/go.md` |
 | `package.json` | JS/TS | `references/js.md` |
-| `*.csproj` or `*.sln` | .NET | `references/dotnet.md` |
+| `*.csproj`, `*.sln` or `*.slnx` | .NET | `references/dotnet.md` |
 | `Cargo.toml` | Rust | `references/rust.md` |
 | `pubspec.yaml` | Dart, Flutter | `references/dart.md` |
+| `settings.gradle`, `build.gradle`, or the same with `.kts` | Kotlin, Java, Android | `references/gradle.md` |
+| `Package.swift`, or an `*.xcodeproj` or `*.xcworkspace` with a `Package.resolved` in it | Swift, Objective-C (Swift Package Manager) | `references/swiftpm.md` |
+| `Podfile` | Swift, Objective-C (CocoaPods) | `references/cocoapods.md` |
 
 Read that file now, do its setup, and take every command, the folder for copied code and the
 manifest path from it. It is "the language reference" below. When it does not exist in this copy of
@@ -143,7 +146,8 @@ Take the first rung that works:
 2. **Replace with the standard library** when the standard library already does the job.
 3. **Reimplement** when the app uses a handful of functions and a few lines of own code cover
    them. Rungs 2 and 3 come before copying, because they leave no third-party code at all. For
-   anything security-sensitive, ask before you choose this rung.
+   anything security-sensitive, ask before you choose this rung. It needs documentation that says what
+   the functions do; without it take rung 4.
 4. **Vendor the slice** when the reachable code is small and no hard risk flag is set.
 5. **Ask before keeping.** Keeping is the exception and always the developer's decision.
 
@@ -187,8 +191,10 @@ bring in code nobody here has read. What should I do?
 
 A dependency that stays goes on the `kept` list with the reason, and is locked down in step 8.
 A version with an advisory that touches reachable code is never copied as it is. Move to the fixed
-version first: update the dependency, run the baseline, and scan again. When there is no fixed version,
-or the move breaks the app, ask. The developer can name the rung ("vendor this one, do not reimplement").
+version first, with several advisories to the highest of them: update the dependency, run the baseline,
+and scan again. When there is no fixed version, or the move breaks the app, ask. A test that pins the very
+behaviour the advisory is about has to change with it: show the developer that change. The developer can
+name the rung ("vendor this one, do not reimplement").
 The license gate and the security check still apply; when the license gate forbids it, say so and ask.
 
 ### 5. Coverage of the call sites
@@ -204,7 +210,8 @@ sites without coverage.
 
 1. Copy the packages in use from the local module cache, at the pinned version, into the folder
    for copied code. Never use a fresh download. Copy the license and notice files too, and keep all
-   header lines.
+   header lines. Read the copied files for area 1 of the security check before the first build or test
+   runs them; a finding stops the pass as in step 7.
 2. Rewrite the imports in the app and inside the copied code. Run the baseline.
 3. Prune in rounds: delete what the tools of the language reference report as unreachable or
    unused, build, test, and repeat until nothing more is reported. Delete a function only when it
@@ -287,7 +294,7 @@ touch code that was kept?
 5. **Verify and record.** Run the baseline. Add the advisory and the upstream version to
    `applied_fixes`. Run `check` again.
 
-**Dependency guard.** The same command lists as *unlisted* every third-party module in use that the
+**Dependency guard.** The same command lists as *unlisted* every third-party module in the build that the
 `kept` list does not cover. Show the developer each one and ask: remove it again (steps 2 to 8), or
 keep it and add it to `kept` with a reason. Report *kept but unused* items and offer to delete them.
 

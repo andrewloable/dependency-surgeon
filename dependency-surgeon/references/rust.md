@@ -31,6 +31,7 @@ Conventions:
 - `<crate>` and `<version>` come from the scan record. `<module>` is the name the source uses: the crate
   name with `_` in place of `-`, unless `Cargo.toml` of the crate gives its library another name.
 - The commands are written for a POSIX shell (macOS, Linux, Git Bash).
+- When cargo does not know `cargo remove`, delete the line in `Cargo.toml` and run `cargo check --offline`.
 - `--offline` keeps cargo off the network. `--locked` makes it fail instead of changing `Cargo.lock`.
 
 ## Setup

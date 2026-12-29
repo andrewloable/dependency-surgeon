@@ -1,0 +1,6 @@
+framework module ExampleFmtLib {
+  umbrella header "ExampleFmtLib-umbrella.h"
+
+  export *
+  module * { export * }
+}

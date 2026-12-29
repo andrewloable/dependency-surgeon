@@ -1,0 +1,14 @@
+{
+  "pins" : [
+    {
+      "identity" : "miniobjc",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/example/MiniObjc.git",
+      "state" : {
+        "revision" : "0000000000000000000000000000000000000000",
+        "version" : "1.0.0"
+      }
+    }
+  ],
+  "version" : 2
+}

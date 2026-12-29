@@ -30,7 +30,8 @@ func wantEcosystemError(t *testing.T, name, dir string, wants ...string) {
 
 func TestFindEcosystemByFile(t *testing.T) {
 	for file, want := range map[string]string{
-		"go.mod": "go", "package.json": "npm", "App.csproj": "nuget", "My.sln": "nuget", "Cargo.toml": "cargo",
+		"go.mod": "go", "package.json": "npm", "App.csproj": "nuget", "My.sln": "nuget", "My.slnx": "nuget", "Cargo.toml": "cargo",
+		"settings.gradle.kts": "gradle", "build.gradle": "gradle",
 	} {
 		e, err := findEcosystem("", projectDir(t, file))
 		if err != nil {
@@ -69,6 +70,21 @@ func TestScanEcosystemGoExplicit(t *testing.T) {
 func TestPackagesDirIsForNuget(t *testing.T) {
 	_, errOut := surgeon(t, 2, "scan", "--offline", "--dir", fixture(t, "app-mit/app"), "--packages-dir", "x")
 	contains(t, errOut, "--packages-dir")
+}
+
+func TestPackagesDirRefused(t *testing.T) {
+	for _, e := range ecosystems {
+		err := e.checkPackagesDir("x")
+		equal(t, e.name+" accepts it", err == nil, e.packagesDir)
+		if err != nil {
+			contains(t, err.Error(), "--packages-dir is for nuget")
+			contains(t, err.Error(), "not for "+e.name)
+		}
+		equal(t, e.name+" without the option", e.checkPackagesDir(""), nil)
+	}
+	nuget, err := findEcosystem("nuget", "")
+	equal(t, "error", err, nil)
+	equal(t, "nuget", nuget.packagesDir, true)
 }
 
 func TestScanSeveralEcosystems(t *testing.T) {

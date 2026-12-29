@@ -14,6 +14,13 @@ if [ -n "$top" ] && [ -d "$top/testdata/nuget" ]; then
   exit 2
 fi
 
+# Build for the SDK in use: the files for another framework would have to be downloaded.
+sdk=$(dotnet --version)
+for project in app/*.csproj lib*/*/*.csproj; do
+  sed "s|<TargetFramework>net8.0<|<TargetFramework>net${sdk%%.*}.0<|" "$project" >project.tmp
+  mv project.tmp "$project"
+done
+
 # The libraries are restored from the feed too, never from the network.
 mkdir -p feed
 sed -e 's|"../feed"|"feed"|' -e 's|"packages" />|"app/packages" />|' app/nuget.config >nuget.config

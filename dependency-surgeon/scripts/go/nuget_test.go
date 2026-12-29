@@ -90,6 +90,21 @@ func TestNugetScanPlatformSection(t *testing.T) {
 	equal(t, "only_needed_by_this", dependency(t, res, "X.Top", "").OnlyNeededByThis, []string{"X.Base"})
 }
 
+// The names of frameworks are not a list in the helper: old and future ones work the same.
+func TestNugetScanAnyFramework(t *testing.T) {
+	for _, framework := range []string{".NETFramework,Version=v4.7.2", ".NETStandard,Version=v2.0", ".NETCoreApp,Version=v3.1",
+		"net10.0", "net11.0", "net10.0-android36.0", "net99.0", "net99.0-windows10.0.99999"} {
+		dir := nugetProject(t, `"`+framework+`": {
+			"X.Top": {"type": "Direct", "resolved": "1.0.0", "dependencies": {"X.Base": "1.0.0"}},
+			"X.Base": {"type": "Transitive", "resolved": "1.0.0"}},
+			"`+framework+`/osx-arm64": {"X.Top": {"type": "Direct", "resolved": "1.0.0", "dependencies": {"X.Base": "1.0.0"}}}`)
+		res, _ := scanDir(t, dir)
+		equal(t, framework, modules(res), []string{"X.Base 1.0.0", "X.Top 1.0.0"})
+		equal(t, framework+" only_needed_by_this", dependency(t, res, "X.Top", "").OnlyNeededByThis, []string{"X.Base"})
+		equal(t, framework+" unlisted", guardOf(t, 1, "nuget", dir).Unlisted, []string{"X.Base", "X.Top"})
+	}
+}
+
 func TestNugetScanProjectEntries(t *testing.T) {
 	dir := nugetProject(t, `"net8.0": {
 		"mylib": {"type": "Project", "dependencies": {"X.One": "[1.0.0, )"}},

@@ -1,0 +1,56 @@
+{
+  "vulns": [
+    {
+      "id": "GHSA-0000-0000-0001",
+      "aliases": [],
+      "summary": "Parse.size crashes for an empty input",
+      "affected": [
+        {
+          "package": {
+            "name": "ExampleParseLib",
+            "ecosystem": "CocoaPods"
+          },
+          "ranges": [
+            {
+              "type": "SEMVER",
+              "events": [
+                {
+                  "introduced": "0"
+                },
+                {
+                  "fixed": "1.0.1"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "GHSA-0000-0000-0002",
+      "aliases": [],
+      "summary": "Parse.duration crashes for an empty input",
+      "affected": [
+        {
+          "package": {
+            "name": "ExampleParseLib",
+            "ecosystem": "CocoaPods"
+          },
+          "ranges": [
+            {
+              "type": "SEMVER",
+              "events": [
+                {
+                  "introduced": "0"
+                },
+                {
+                  "fixed": "1.0.1"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

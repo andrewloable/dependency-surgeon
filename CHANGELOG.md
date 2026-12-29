@@ -3,6 +3,28 @@
 All notable changes to this skill. Versions follow [Semantic Versioning](https://semver.org/);
 the current version is in `dependency-surgeon/VERSION`.
 
+## [Unreleased]
+
+### Added
+
+- Android, Kotlin and Java support, for Gradle projects with dependency locking. The skill offers to turn
+  locking on. Maven builds and Kotlin Multiplatform modules are not supported.
+- iOS and macOS support in Swift and Objective-C, for packages from the Swift Package Manager and for pods from
+  CocoaPods. There is no advisory database for pods, and the report says so. Carthage is not supported.
+- `surgeon scan --public PATTERNS` names the libraries that may be looked up when the project does not say
+  whether they are public. When libraries are skipped for that reason, the scan now says so.
+- JS/TS: lock files of npm 5 and 6. Dart: projects whose SDK writes no `package_graph.json`.
+
+### Changed
+
+- Copied code is read for malicious behaviour before the first build runs it, not only after the pruning.
+
+### Fixed
+
+- .NET: a project whose only root project file is an `.slnx` solution, the default since .NET 10, is recognised as
+  a .NET project. The .NET reference says how to handle any SDK and target framework, also future ones.
+- The .NET test fixtures build with any .NET SDK from version 8 on. Before, they needed the files of .NET 8.
+
 ## [0.3.0] - 2026-12-29
 
 ### Added

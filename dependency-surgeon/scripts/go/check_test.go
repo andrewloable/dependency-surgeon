@@ -98,6 +98,28 @@ func TestCheckOtherEcosystemSkipped(t *testing.T) {
 	equal(t, "statuses", statuses(t, res), map[string]string{"GO-9999-0001": "affected", "GO-9999-0002": "not_affected"})
 }
 
+func TestNoAdvisoryDatabase(t *testing.T) {
+	seen := osvServer(t, "{}")
+	eco := &ecosystem{name: "none", origin: func(_, _ string) (func(string) origin, error) {
+		return func(string) origin { return public }, nil
+	}}
+	m := &Manifest{Entries: []Entry{{Ecosystem: "none", Module: "a", Version: "1", Mode: "reimplemented", Origin: public}}}
+	originOf, _ := eco.origin("", "")
+	var errOut bytes.Buffer
+	res, err := checkEntries(m, eco, originOf, "", false, &errOut)
+	if err != nil {
+		t.Fatal(err)
+	}
+	equal(t, "skipped", res.Entries[0].Skipped, "no advisory database")
+	equal(t, "has advisories", res.Entries[0].Advisories != nil, false)
+
+	d := &Dependency{Module: "a", Version: "1", Used: true}
+	equal(t, "scan error", addAdvisories(eco, "", "", "", &ScanResult{Dependencies: []*Dependency{d}}, &errOut), nil)
+	equal(t, "advisories were looked up", d.Advisories != nil, false)
+	equal(t, "requests", len(*seen), 0)
+	equal(t, "warnings", errOut.String(), "")
+}
+
 func TestCheckDefaultManifest(t *testing.T) {
 	res, _ := check(t, 1, "--dir", fixture(t, "app-fixed/app"), "--osv-dir", fixture(t, "app-fixed/osv"))
 	equal(t, "affected", res.Affected, 1)

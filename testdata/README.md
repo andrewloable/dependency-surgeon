@@ -38,12 +38,21 @@ The fixed version (v1.0.1) of `example.com/parselib` is in `lib-fixed` in `app-v
 ## Other ecosystems
 
 The Go fixtures stay in `testdata/app-*`. Fixtures for other ecosystems live in [`npm/`](npm/README.md),
-[`nuget/`](nuget/README.md), [`cargo/`](cargo/README.md) and [`pub/`](pub/README.md). Their README files state the conventions.
+[`nuget/`](nuget/README.md), [`cargo/`](cargo/README.md), [`pub/`](pub/README.md),
+[`gradle/`](gradle/README.md), [`swiftpm/`](swiftpm/README.md) and [`cocoapods/`](cocoapods/README.md).
+Their README files state the conventions.
 For all of them:
 
 - Every fixture works without a network.
-- Made-up package names start with `example` or use the scope `@example`.
+- Made-up package names start with `example` (`Example` for pods), use the scope `@example`, are in the
+  group `com.example`, or are at `https://github.com/example/`.
 - Fake advisory IDs have the form `GHSA-0000-0000-000N` and `RUSTSEC-9999-000N`.
+
+## Sample apps
+
+[`samples/`](samples/) has larger apps with real public libraries, to run the skill on as on a real app. Building one
+needs the network and its platform's tools, so `tests/test-fixtures.sh` leaves them out. Each README has a table with
+the verdict that is expected for every library.
 
 ## Running one fixture
 

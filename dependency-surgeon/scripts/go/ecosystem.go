@@ -13,14 +13,16 @@ import (
 // --packages-dir, "" for the usual place.
 type ecosystem struct {
 	name     string // the value of --ecosystem and in the manifest
-	osvName  string // the name the advisory service uses
+	osvName  string // the name the advisory service uses, "" when it has no data for the ecosystem
 	manifest string // default manifest path, relative to the app root, with "/"
-	isRoot   func(dir string) bool
-	scan     func(dir, packages string) (*ScanResult, error)
-	guard    func(dir string, kept []Kept) (unlisted, keptUnused []string, err error)
-	origin   func(dir, packages string) (func(module string) origin, error)
-	symbols  func(dir, importPath string) ([]Package, error)
-	unused   func(dir, root string) ([]Unused, error)
+	// packagesDir says whether --packages-dir means something for the ecosystem.
+	packagesDir bool
+	isRoot      func(dir string) bool
+	scan        func(dir, packages string) (*ScanResult, error)
+	guard       func(dir, packages string, kept []Kept) (unlisted, keptUnused []string, err error)
+	origin      func(dir, packages string) (func(module string) origin, error)
+	symbols     func(dir, importPath string) ([]Package, error)
+	unused      func(dir, root string) ([]Unused, error)
 }
 
 var ecosystems = []*ecosystem{
@@ -34,7 +36,7 @@ var ecosystems = []*ecosystem{
 	},
 	{
 		name: "nuget", osvName: "NuGet", manifest: "ThirdParty/manifest.json", isRoot: hasFile("*.csproj", "*.sln", "*.slnx"),
-		scan: scanNuget, guard: guardNuget, origin: originNuget, unused: unusedCS,
+		scan: scanNuget, guard: guardNuget, origin: originNuget, unused: unusedCS, packagesDir: true,
 	},
 	{
 		name: "cargo", osvName: "crates.io", manifest: "thirdparty/manifest.json", isRoot: hasFile("Cargo.toml"),
@@ -43,6 +45,18 @@ var ecosystems = []*ecosystem{
 	{
 		name: "pub", osvName: "Pub", manifest: "thirdparty/manifest.json", isRoot: hasFile("pubspec.yaml"),
 		scan: scanPub, guard: guardPub, origin: originPub, unused: unusedDart,
+	},
+	{
+		name: "gradle", osvName: "Maven", manifest: "thirdparty/manifest.json", isRoot: isGradleRoot, scan: scanGradle, unused: unusedJVM,
+		guard: guardGradle, origin: originGradle, packagesDir: true,
+	},
+	{
+		name: "swiftpm", osvName: "SwiftURL", manifest: "ThirdParty/manifest.json", isRoot: isSwiftRoot, scan: scanSwift, unused: unusedApple,
+		guard: guardSwift, origin: originSwift, packagesDir: true,
+	},
+	{
+		name: "cocoapods", manifest: "ThirdParty/manifest.json", isRoot: isPodRoot, scan: scanPods, unused: unusedApple,
+		guard: guardPods, origin: originPods,
 	},
 }
 
@@ -106,13 +120,33 @@ func (e *ecosystem) supports(hook bool) error {
 	return nil
 }
 
-const packagesDirHelp = "nuget only: global packages folder (default: $NUGET_PACKAGES, else .nuget/packages in the home folder)"
+const packagesDirHelp = "nuget: global packages folder (default: $NUGET_PACKAGES, else .nuget/packages in the home folder); " +
+	"gradle: Gradle's home folder (default: $GRADLE_USER_HOME, else .gradle in the home folder); " +
+	"swiftpm: the folder that holds checkouts (default: .build in the root folder)"
 
 func (e *ecosystem) checkPackagesDir(packages string) error {
-	if packages != "" && e.name != "nuget" {
-		return fmt.Errorf("--packages-dir is for nuget, not for %s", e.name)
+	if packages == "" || e.packagesDir {
+		return nil
 	}
-	return nil
+	var names []string
+	for _, known := range ecosystems {
+		if known.packagesDir {
+			names = append(names, known.name)
+		}
+	}
+	return fmt.Errorf("--packages-dir is for %s, not for %s", strings.Join(names, ", "), e.name)
+}
+
+// isRootNamed is isRoot for the ecosystem that the developer named, empty for none. An Xcode app
+// whose last package or pod is gone can have nothing left that says SwiftPM or CocoaPods.
+func (e *ecosystem) isRootNamed(dir, name string) bool {
+	if (name == "swiftpm" || name == "cocoapods") && name == e.name {
+		projects, workspaces := xcodeFolders(dir)
+		if len(projects)+len(workspaces) > 0 {
+			return true
+		}
+	}
+	return e.isRoot(dir)
 }
 
 // appRoot returns the nearest folder, from the manifest's own upwards, that holds a project
@@ -127,7 +161,7 @@ func appRoot(manifest, name string) (string, error) {
 	}
 	for dir := filepath.Dir(file); ; dir = filepath.Dir(dir) {
 		for _, e := range ecosystems {
-			if (name == "" || name == e.name) && e.isRoot(dir) {
+			if (name == "" || name == e.name) && e.isRootNamed(dir, name) {
 				return dir, nil
 			}
 		}

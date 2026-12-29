@@ -1,0 +1,20 @@
+PODS:
+  - Example-Kit (1.0.0):
+    - Example-Kit/Color (= 1.0.0)
+    - Example-Kit/Text (= 1.0.0)
+  - Example-Kit/Color (1.0.0)
+  - Example-Kit/Text (1.0.0)
+
+DEPENDENCIES:
+  - Example-Kit (~> 1.0)
+
+SPEC REPOS:
+  trunk:
+    - Example-Kit
+
+SPEC CHECKSUMS:
+  Example-Kit: ea3bf87c98494f9738502efe92394494225eeb51
+
+PODFILE CHECKSUM: c13e4a2a50ab2bc0fc58f68e2c14060d8026180f
+
+COCOAPODS: 1.17.0

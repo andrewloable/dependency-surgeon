@@ -13,8 +13,9 @@ the loop **scan → decide → cut → verify → security-check → report**. O
 **Claude Code, OpenAI Codex, Gemini CLI, Cursor and OpenCode**, and any other agent can be
 pointed at it.
 
-> Works on **Go modules, JavaScript and TypeScript (npm), .NET (NuGet), Rust (cargo) and Dart
-> and Flutter (pub)**. The design is in [plan.md](plan.md); what changed in each version is in [CHANGELOG.md](CHANGELOG.md).
+> Works on **Go modules, JavaScript and TypeScript (npm), .NET (NuGet), Rust (cargo), Dart
+> and Flutter (pub), Kotlin, Java and Android (Gradle), and Swift and Objective-C (Swift Package Manager and
+> CocoaPods)**. The design is in [plan.md](plan.md); what changed in each version is in [CHANGELOG.md](CHANGELOG.md).
 
 ---
 
@@ -116,9 +117,13 @@ is covered by it.
 | **.NET** (NuGet) | `packages.lock.json` | source files, only from the repository that the package names, and only when you agree | most packages have no source: the usual ways are the base class library, own code, or keep |
 | **Rust** (cargo) | `Cargo.lock` | as a module of your app, or as a local crate | the compiler finds unused code; advisories name functions, so the fix check is precise |
 | **Dart, Flutter** (pub) | `pubspec.lock` and `.dart_tool` | whole files first, then functions | plugins have native code and usually stay; a Flutter app keeps the packages its SDK needs; few advisories exist for Dart |
+| **Kotlin, Java, Android** (Gradle) | `gradle.lockfile`, and the library descriptions in Gradle's cache | source files from the sources jar that the authors publish, and only when you agree | libraries are compiled: the usual ways are the platform, own code, or keep; code generators are never cut up without asking |
+| **Swift, Objective-C** (Swift Package Manager) | `Package.resolved` and the checkouts, for a package or an Xcode app | whole targets first, then functions | macros, build plugins and binary targets usually stay |
+| **Swift, Objective-C** (CocoaPods) | `Podfile.lock` and `Pods/` | files into the app's target | no advisory database covers pods; the public registry takes no new versions |
 
-yarn and pnpm lock files, F#, Visual Basic, `packages.config` and pub workspaces are not supported. One run handles one
-ecosystem.
+yarn and pnpm lock files, F#, Visual Basic, `packages.config`, pub workspaces, Maven builds (`pom.xml`), Kotlin Multiplatform
+modules and Carthage are not supported. Libraries that were added by hand, as a `.jar`, `.aar` or `.framework`
+file, are listed and not handled. One run handles one ecosystem.
 
 ## What it does not do
 
@@ -133,6 +138,11 @@ ecosystem.
   first, but code that finds modules by a computed name can still be missed.
 - **In .NET nothing proves that copied source is what the package was built from.** The package only
   names a repository and a commit. The skill tells you so and asks.
+- **On Android and Apple systems a green build is not the whole proof.** Reflection, layouts, storyboards,
+  selectors and rules for code shrinking use code by its name. The skill searches for such names and tells you
+  to start the app, but only your tests and the running app show a wrong cut.
+- **It does not remove the platform's own libraries.** AndroidX, Compose, Play Services and Firebase usually stay.
+- **It has no advisories for CocoaPods.** The report says so; that is not a clean result.
 - **It is not legal advice.** License detection is a guess from file contents, and you decide
   every case that is not plainly permissive.
 
@@ -156,6 +166,9 @@ ecosystem.
 | .NET | the .NET SDK, and lock files. The skill offers to turn them on |
 | Rust | `cargo`; `cargo test` must be able to link on your machine |
 | Dart, Flutter | `dart` or `flutter`, and a `pubspec.lock`. In CI, `pub get` must run before `surgeon check` |
+| Kotlin, Java, Android | the project's Gradle and a Java that fits it, for Android the SDK, and lock files. The skill offers to turn them on. In CI, the build must run before `surgeon check` |
+| Swift Package Manager | `swift`, for an Xcode app Xcode, and the resolved packages. In CI, resolve them before `surgeon check` |
+| CocoaPods | Xcode, `pod`, a `Podfile.lock` and an installed `Pods/` |
 
 ## Install details
 
@@ -277,6 +290,9 @@ Rules for the install:
 | .NET | `ThirdParty/<PackageId>/` in the project's folder | `ThirdParty/manifest.json` |
 | Rust | `src/thirdparty/<module>/` or `thirdparty/<crate>/` | `thirdparty/manifest.json` |
 | Dart, Flutter | `lib/src/thirdparty/<package>/` | `thirdparty/manifest.json` |
+| Kotlin, Java, Android | `<app package>/thirdparty/<name>/` in the source folder of the module | `thirdparty/manifest.json` |
+| Swift Package Manager | `ThirdParty/<name>/` in the folder of the target that uses it | `ThirdParty/manifest.json` |
+| CocoaPods | `ThirdParty/<pod>/` | `ThirdParty/manifest.json` |
 
 The project file and the lock file lose the removed modules.
 
@@ -288,7 +304,11 @@ npm and .NET projects the package manager's own check asks its registry. Never s
 
 - Go modules matched by your `GOPRIVATE` setting;
 - npm packages that do not come from `registry.npmjs.org`, NuGet packages that do not come from
-  `nuget.org`, crates that do not come from crates.io, and Dart packages that do not come from `pub.dev`.
+  `nuget.org`, crates that do not come from crates.io, and Dart packages that do not come from `pub.dev`;
+- names of pods.
+
+Where the project does not say whether a library is public, as with a company repository in Gradle or any
+Swift package, nothing is sent until you have named the public ones.
 
 Without your permission nothing is looked up and the report says so. No source code leaves your machine.
 The dependency guard works locally.
@@ -300,7 +320,7 @@ setup.sh, setup.ps1     the installer
 dependency-surgeon/     the skill: SKILL.md, VERSION, references/, scripts/go/ (the "surgeon" helper)
 tools/                  builds the released helper programs, and gets Dart for the workflow
 tests/                  tests of the installer, the build and the fixtures
-testdata/               small apps in Go, JS/TS, .NET, Rust and Dart with fake libraries, to test the skill
+testdata/               small apps for every ecosystem with fake libraries, and two sample apps, to test the skill
 .github/workflows/      tests and builds a release when a version tag is pushed
 CHANGELOG.md            what changed in each version
 plan.md                 the design
@@ -317,7 +337,8 @@ bash tests/test-setup.sh
 pwsh tests/test-setup.ps1
 ```
 
-`bash tests/test-fixtures.sh` runs the tests of all fixture apps; it needs Go, Node.js, .NET, Rust and Dart.
+`bash tests/test-fixtures.sh` runs the tests of all fixture apps; it needs Go, Node.js, .NET, Rust and Dart. The
+apps for Gradle, Swift and CocoaPods are skipped, with a line that says so, where their tools are missing.
 `bash tests/test-build-helper.sh` tests the build script. The workflow in `.github/workflows` runs all of
 these on Linux, macOS and Windows when a version tag is pushed, and makes the release only when they
 pass. Nothing runs on ordinary commits.

@@ -152,7 +152,7 @@ func nugetRoots(nodes []*nugetNode) []*nugetNode {
 }
 
 // guardNuget is the dependency guard for NuGet. It reads only the lock files.
-func guardNuget(dir string, kept []Kept) (unlisted, keptUnused []string, err error) {
+func guardNuget(dir, _ string, kept []Kept) (unlisted, keptUnused []string, err error) {
 	nodes, err := loadNuget(dir)
 	if err != nil {
 		return nil, nil, err

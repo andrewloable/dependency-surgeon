@@ -143,6 +143,17 @@ func TestReadOSVDir(t *testing.T) {
 	}
 }
 
+// Windows allows no colon in the name of a file.
+func TestReadOSVDirColon(t *testing.T) {
+	dir := t.TempDir()
+	write(t, `{"vulns": [{"id": "GHSA-0000-0000-0001"}]}`, dir, "com.example_minilib@1.0.0.json")
+	data, err := readOSVDir(dir, "com.example:minilib", "1.0.0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	equal(t, "items", vulnCount(t, data), 1)
+}
+
 func TestParseAdvisoriesGroupsAliases(t *testing.T) {
 	got, err := parseAdvisories([]byte(advisoryFile(t, "app-fixed")), "example.com/parselib")
 	if err != nil {

@@ -43,6 +43,7 @@ type Dependency struct {
 	Direct           bool       `json:"direct"`
 	Used             bool       `json:"used"`
 	TestOnly         bool       `json:"test_only"`
+	BuildOnly        bool       `json:"build_only,omitempty"` // it runs in the compiler and is not in the app
 	Packages         []string   `json:"packages"`
 	PackagesInBuild  []string   `json:"packages_in_build"`
 	Symbols          []string   `json:"symbols"`
@@ -63,8 +64,11 @@ type ScanResult struct {
 	DeadcodeError     string        `json:"deadcode_error,omitempty"`
 	Reachability      string        `json:"reachability"`               // functions, files or none
 	UsageConfidence   string        `json:"usage_confidence,omitempty"` // low when "used" is a guess
+	NotCovered        []string      `json:"not_covered,omitempty"`      // libraries that were added by hand
 	Dependencies      []*Dependency `json:"dependencies"`
 
+	// publicNames are the patterns of --public.
+	publicNames string
 	// dead holds the unreachable functions per import path, nil when deadcode gave no answer.
 	dead map[string]set
 }
@@ -72,16 +76,20 @@ type ScanResult struct {
 func runScan(args []string, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("scan", flag.ContinueOnError)
 	fs.SetOutput(stderr)
-	eco := fs.String("ecosystem", "", "go, npm, nuget, cargo or pub (default: found from the project file)")
+	eco := fs.String("ecosystem", "", "go, npm, nuget, cargo, pub, gradle, swiftpm or cocoapods (default: found from the project file)")
 	dir := fs.String("dir", ".", "root folder of the app")
 	packages := fs.String("packages-dir", "", packagesDirHelp)
 	osvDir := fs.String("osv-dir", "", "read advisories from saved files in this folder, not from the network")
 	offline := fs.Bool("offline", false, "do not look up advisories")
+	publicNames := fs.String("public", "", "patterns like those of GOPRIVATE, with commas between them: modules that are public although the project does not say so; their names are sent to the advisory service")
 	if err := fs.Parse(args); err != nil {
 		return flagExit(err)
 	}
 	if *offline && *osvDir != "" {
 		return fail(stderr, errors.New("--offline and --osv-dir exclude each other"))
+	}
+	if *offline && *publicNames != "" {
+		return fail(stderr, errors.New("--offline and --public exclude each other"))
 	}
 	e, err := findEcosystem(*eco, *dir)
 	if err == nil {
@@ -95,6 +103,7 @@ func runScan(args []string, stdout, stderr io.Writer) int {
 	}
 	res, err := e.scan(*dir, *packages)
 	if err == nil && !*offline {
+		res.publicNames = *publicNames
 		err = addAdvisories(e, *dir, *packages, *osvDir, res, stderr)
 	}
 	if err != nil {

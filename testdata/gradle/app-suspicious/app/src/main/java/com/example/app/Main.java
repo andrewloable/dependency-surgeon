@@ -1,0 +1,24 @@
+package com.example.app;
+
+public final class Main {
+    private Main() {}
+
+    public static void main(String[] args) {
+        if (args.length == 1 && args[0].equals("--self-test")) {
+            System.exit(selfTest());
+        }
+        System.out.println(Person.listName(args[0], args[1]));
+    }
+
+    private static int selfTest() {
+        int failed = 0;
+        failed += check("list name", Person.listName("Ada", "Lovelace"), "Lovelace, Ada");
+        return failed > 0 ? 1 : 0;
+    }
+
+    private static int check(String name, Object got, Object want) {
+        boolean ok = got.equals(want);
+        System.out.println((ok ? "ok " : "FAIL ") + name);
+        return ok ? 0 : 1;
+    }
+}

@@ -1,0 +1,16 @@
+PODS:
+  - ExampleMiniLib (1.0.0)
+
+DEPENDENCIES:
+  - ExampleMiniLib (~> 1.0)
+
+SPEC REPOS:
+  trunk:
+    - ExampleMiniLib
+
+SPEC CHECKSUMS:
+  ExampleMiniLib: 5179be12905f135d90874bbf88b7006d458b723a
+
+PODFILE CHECKSUM: 045419f1b5aef72dbc2683e050eb04d29eba7cbb
+
+COCOAPODS: 1.17.0

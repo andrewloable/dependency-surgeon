@@ -27,7 +27,7 @@ type Unused struct {
 func runUnused(args []string, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("unused", flag.ContinueOnError)
 	fs.SetOutput(stderr)
-	eco := fs.String("ecosystem", "", "go, npm, nuget, cargo or pub (default: found from the project file)")
+	eco := fs.String("ecosystem", "", "go, npm, nuget, cargo, pub, gradle, swiftpm or cocoapods (default: found from the project file)")
 	dir := fs.String("dir", "", "folder with the copied code (required)")
 	root := fs.String("module-root", ".", "root folder of the app module")
 	if err := fs.Parse(args); err != nil {

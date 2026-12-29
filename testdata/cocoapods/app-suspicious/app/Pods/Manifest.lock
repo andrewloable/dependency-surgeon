@@ -1,0 +1,16 @@
+PODS:
+  - ExampleFmtLib (1.0.0)
+
+DEPENDENCIES:
+  - ExampleFmtLib (~> 1.0)
+
+SPEC REPOS:
+  trunk:
+    - ExampleFmtLib
+
+SPEC CHECKSUMS:
+  ExampleFmtLib: 732ee2eea5a351c9cae95655aad4c3400dee253b
+
+PODFILE CHECKSUM: 7a9bb4f2c3c85243a9ac1c92fc2f930d48f434e5
+
+COCOAPODS: 1.17.0

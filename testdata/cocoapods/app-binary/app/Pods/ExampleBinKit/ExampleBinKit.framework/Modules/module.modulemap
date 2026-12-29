@@ -1,0 +1,6 @@
+framework module ExampleBinKit {
+  umbrella header "ExampleBinKit.h"
+
+  export *
+  module * { export * }
+}

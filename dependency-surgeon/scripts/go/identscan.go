@@ -14,8 +14,9 @@ import (
 
 // lang says how to read the source of one language.
 type lang struct {
-	source       func(name string) bool  // is this a source file
-	prepare      func(src []byte) []byte // blanks out what does not count as a mention
+	source       func(name string) bool               // is this a source file
+	declares     func(name string) bool               // are its declarations looked at; nil for all
+	prepare      func(name string, src []byte) []byte // blanks out what does not count as a mention
 	declPatterns []declPattern
 	longPatterns []declPattern                  // like declPatterns, but a match can go on after the line
 	keywords     set                            // a match with one of these words is no declaration
@@ -24,7 +25,13 @@ type lang struct {
 	// exempt returns the parts of a file whose mentions do not count for what the file
 	// itself declares; nil when there are none.
 	exempt func(text []byte) []byte
+	// find is used in place of the patterns, after every file went through prepare. It returns
+	// the declarations of a file, and every word in it that is no mention, in any file: also
+	// those of the declarations.
+	find func(name string) (declared []Unused, noMention []string)
 }
+
+var errNoSource = errors.New("--dir has no source files that belong to the app")
 
 // declPattern finds declarations of one kind, line by line. Group 1 is the declared name.
 type declPattern struct {
@@ -109,11 +116,11 @@ func findUnusedNames(l lang, dir, root string, skipDir func(rel string) bool) ([
 		if err != nil {
 			return err
 		}
-		src = l.prepare(src)
+		src = l.prepare(rel, src)
 		for _, id := range identifiers(src) {
 			count[id.name]++
 		}
-		if within(dir, path) {
+		if within(dir, path) && (l.declares == nil || l.declares(rel)) {
 			files[rel] = src
 		}
 		return nil
@@ -122,9 +129,26 @@ func findUnusedNames(l lang, dir, root string, skipDir func(rel string) bool) ([
 		return nil, err
 	}
 	if len(files) == 0 {
-		return nil, errors.New("--dir has no source files that belong to the app")
+		return nil, errNoSource
 	}
 	found := []Unused{}
+	if l.find != nil {
+		var all []Unused
+		own := map[string]int{}
+		for _, rel := range sortedKeys(files) {
+			declared, noMention := l.find(rel)
+			all = append(all, declared...)
+			for _, name := range noMention {
+				own[name]++
+			}
+		}
+		for _, d := range all {
+			if count[d.Name] <= own[d.Name] {
+				found = append(found, d)
+			}
+		}
+		return found, nil
+	}
 	for _, rel := range sortedKeys(files) {
 		var declared []Unused
 		own := map[string]int{} // mentions that are no use of the name

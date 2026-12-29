@@ -1,6 +1,8 @@
 package main
 
 import (
+	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 )
@@ -43,4 +45,24 @@ func TestBlankCommentsRegexAndURL(t *testing.T) {
 		found = found || id.name == "f"
 	}
 	equal(t, "f found", found, true)
+}
+
+// A name in a file that is not source, such as a layout, is a mention also behind a "//".
+func TestPrepareGetsName(t *testing.T) {
+	l := lang{
+		source: func(string) bool { return true },
+		prepare: func(name string, src []byte) []byte {
+			if strings.HasSuffix(name, ".a") {
+				return blankComments(src, false)
+			}
+			return src
+		},
+		declPatterns: []declPattern{{"type", regexp.MustCompile(`^class (\w+)`)}},
+	}
+	root := tree(t, "src/x.a", "class Shown {}\nclass Gone {}\n// Gone\n", "res/y.b", "xmlns=http://z Shown")
+	found, err := findUnusedNames(l, filepath.Join(root, "src"), root, func(string) bool { return false })
+	if err != nil {
+		t.Fatal(err)
+	}
+	equal(t, "unused", found, []Unused{{"Gone", "type", "src/x.a", 2}})
 }

@@ -44,7 +44,8 @@ The fixed version (1.0.1) of `Example.ParseLib` is in `lib-fixed` in `app-vulner
 
 ## Running one fixture
 
-Needs the .NET SDK 8 or newer. **Only on a copy outside the repository**: a restore writes machine
+Needs the .NET SDK, version 8 or any later one. The prepare scripts change the target framework of the copy
+from `net8.0` to the one of the SDK in use, so no other version has to be installed. **Only on a copy outside the repository**: a restore writes machine
 paths into the packages folder and rewrites the lock file. The prepare scripts refuse to run inside
 the repository.
 

@@ -1,0 +1,16 @@
+PODS:
+  - ExampleSwizzle (1.0.0)
+
+DEPENDENCIES:
+  - ExampleSwizzle (~> 1.0)
+
+SPEC REPOS:
+  trunk:
+    - ExampleSwizzle
+
+SPEC CHECKSUMS:
+  ExampleSwizzle: e33f2036912f500c81339ab729093f49fb4fc517
+
+PODFILE CHECKSUM: d341f6a8f9f9112a83862e7c36927d09b78b4d9e
+
+COCOAPODS: 1.17.0

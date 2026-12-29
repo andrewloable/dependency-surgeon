@@ -80,7 +80,7 @@ func loadCargoLock(dir string) ([]*lockCrate, error) {
 }
 
 // guardCargo is the dependency guard for cargo. It reads only Cargo.lock.
-func guardCargo(dir string, kept []Kept) (unlisted, keptUnused []string, err error) {
+func guardCargo(dir, _ string, kept []Kept) (unlisted, keptUnused []string, err error) {
 	crates, err := loadCargoLock(dir)
 	if err != nil {
 		return nil, nil, err

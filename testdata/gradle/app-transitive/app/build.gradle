@@ -1,0 +1,19 @@
+plugins {
+    id 'application'
+}
+
+repositories {
+    mavenCentral()
+}
+
+dependencyLocking {
+    lockAllConfigurations()
+}
+
+dependencies {
+    implementation 'com.example:toplib:1.0.0'
+}
+
+application {
+    mainClass = 'com.example.app.Main'
+}

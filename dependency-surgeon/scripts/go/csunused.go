@@ -19,7 +19,7 @@ const (
 // It reports candidates; the C# compiler is the judge when one is deleted.
 var csLang = lang{
 	source:  func(name string) bool { return strings.EqualFold(path.Ext(name), ".cs") },
-	prepare: blankCS,
+	prepare: func(_ string, src []byte) []byte { return blankCS(src) },
 	declPatterns: []declPattern{
 		{"type", regexp.MustCompile(csModifiers + `(?:record\s+(?:struct|class)|class|struct|interface|enum|record)` + csName)},
 		{"const", regexp.MustCompile(csModifiers + `const\s+` + csType + csName + `\s*=`)},

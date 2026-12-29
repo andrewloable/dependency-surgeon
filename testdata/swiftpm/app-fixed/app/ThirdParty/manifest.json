@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "skill_version": "0.3.0",
+  "kept": [],
+  "entries": [
+    {
+      "ecosystem": "swiftpm",
+      "module": "github.com/example/parselib",
+      "version": "1.0.0",
+      "origin": "public",
+      "mode": "vendored",
+      "license": "MIT",
+      "date": "2026-12-29",
+      "path": "Sources/App/ThirdParty/Parselib",
+      "packages": [
+        {
+          "path": "Sources/Parselib/Parse.swift",
+          "symbols": []
+        }
+      ],
+      "security_findings": [],
+      "applied_fixes": []
+    }
+  ]
+}

@@ -1,0 +1,5 @@
+platform :osx, '11.0'
+
+target 'App' do
+  use_frameworks!
+end

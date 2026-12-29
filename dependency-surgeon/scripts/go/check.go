@@ -31,7 +31,7 @@ type CheckEntry struct {
 func runCheck(args []string, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("check", flag.ContinueOnError)
 	fs.SetOutput(stderr)
-	eco := fs.String("ecosystem", "", "go, npm, nuget, cargo or pub (default: found from the project file)")
+	eco := fs.String("ecosystem", "", "go, npm, nuget, cargo, pub, gradle, swiftpm or cocoapods (default: found from the project file)")
 	manifest := fs.String("manifest", "", "manifest file (default: where the skill puts it in the app)")
 	dir := fs.String("dir", "", "root folder of the app (default: the nearest folder above the manifest with a project file)")
 	packages := fs.String("packages-dir", "", packagesDirHelp)
@@ -62,7 +62,7 @@ func runCheck(args []string, stdout, stderr io.Writer) int {
 	if err != nil {
 		return fail(stderr, err)
 	}
-	if !e.isRoot(*dir) {
+	if !e.isRootNamed(*dir, *eco) {
 		return fail(stderr, fmt.Errorf("%s is not the root folder of a %s app, name it with --dir", *dir, e.name))
 	}
 	if *manifest == "" {
@@ -86,7 +86,7 @@ func runCheck(args []string, stdout, stderr io.Writer) int {
 			kept = append(kept, k)
 		}
 	}
-	if res.Unlisted, res.KeptUnused, err = e.guard(*dir, kept); err != nil {
+	if res.Unlisted, res.KeptUnused, err = e.guard(*dir, *packages, kept); err != nil {
 		return fail(stderr, err)
 	}
 	if code := writeJSON(stdout, stderr, res); code != 0 {
@@ -119,6 +119,8 @@ func checkEntries(m *Manifest, eco *ecosystem, originOf func(module string) orig
 		switch {
 		case e.Ecosystem != eco.name:
 			out.Skipped = "other ecosystem"
+		case eco.osvName == "":
+			out.Skipped = "no advisory database"
 		case from == private:
 			out.Skipped = "private module"
 		case offline:

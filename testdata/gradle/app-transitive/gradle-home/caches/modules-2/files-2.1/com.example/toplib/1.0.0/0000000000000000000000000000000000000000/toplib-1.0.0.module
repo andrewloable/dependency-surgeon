@@ -1,0 +1,43 @@
+{
+  "formatVersion": "1.1",
+  "component": {
+    "group": "com.example",
+    "module": "toplib",
+    "version": "1.0.0",
+    "attributes": {
+      "org.gradle.status": "release"
+    }
+  },
+  "variants": [
+    {
+      "name": "jvmApiElements",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.libraryelements": "jar",
+        "org.gradle.usage": "java-api"
+      },
+      "available-at": {
+        "url": "../../toplib-jvm/1.0.0/toplib-jvm-1.0.0.module",
+        "group": "com.example",
+        "module": "toplib-jvm",
+        "version": "1.0.0"
+      }
+    },
+    {
+      "name": "jvmRuntimeElements",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.libraryelements": "jar",
+        "org.gradle.usage": "java-runtime"
+      },
+      "available-at": {
+        "url": "../../toplib-jvm/1.0.0/toplib-jvm-1.0.0.module",
+        "group": "com.example",
+        "module": "toplib-jvm",
+        "version": "1.0.0"
+      }
+    }
+  ]
+}

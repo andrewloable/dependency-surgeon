@@ -29,6 +29,17 @@ Conventions:
   a file there; all projects on the machine share it.
 - The commands are written for a POSIX shell (macOS, Linux, Git Bash).
 - `--offline` keeps pub off the network.
+- The commands are those of a recent Dart. When the installed one does not know a command or an option, use
+  the form beside it here:
+
+| When this is not known | Use |
+|---|---|
+| `dart pub`, `dart analyze`, `dart test` | `pub`, `dartanalyzer .`, `pub run test` |
+| `dart pub get --enforce-lockfile` | `dart pub get`, then `git diff --exit-code pubspec.lock`: a difference counts as a failure |
+| `dart pub add`, `dart pub remove` | change the line in `pubspec.yaml` by hand, then `dart pub get --offline` |
+| `dev:` before a name in `dart pub add` | the option `--dev` |
+| `dart pub unpack` | `dart pub cache add <package> --version <version>`; the folder is then in pub's cache |
+| `dart compile exe` | `dart2native`; without it write "not checked" |
 
 ## Setup
 
@@ -75,7 +86,9 @@ Conventions:
 surgeon scan --ecosystem pub --dir . > <temp>/scan.json
 ```
 
-It reads `pubspec.lock`, `.dart_tool` and the source, and runs nothing. The lookup of advisories sends
+It reads `pubspec.lock`, `.dart_tool` and the source, and runs nothing. When `.dart_tool` has no
+`package_graph.json`, because this version of Dart does not write it, the scan takes the needs of each package
+from its `pubspec.yaml` in pub's cache. It stops when it cannot read one. The lookup of advisories sends
 names and versions to the OSV database, never those of packages that do not come from pub.dev. Without
 the permission from step 1, add `--offline`.
 
@@ -358,7 +371,8 @@ dart test
 <path>/surgeon check --ecosystem pub
 ```
 
-The guard reads `.dart_tool`, because `pubspec.lock` does not say which package needs which. So
+The guard reads `.dart_tool`, and pub's cache when there is no `package_graph.json` in it, because
+`pubspec.lock` does not say which package needs which. So
 `pub get` must run before `surgeon check`. Ask the developer before you edit a CI file.
 
 ### The report

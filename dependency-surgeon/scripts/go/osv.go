@@ -95,7 +95,7 @@ func queryOSV(baseURL, osvName, module, version string) ([]byte, error) {
 // readOSVDir reads a saved answer. A missing file means there are no advisories; a missing
 // folder is an error, so that a mistyped path does not look like a clean result.
 func readOSVDir(dir, module, version string) ([]byte, error) {
-	name := strings.ReplaceAll(module, "/", "_") + "@" + version + ".json"
+	name := strings.NewReplacer("/", "_", ":", "_").Replace(module) + "@" + version + ".json"
 	data, err := os.ReadFile(filepath.Join(dir, name))
 	if errors.Is(err, os.ErrNotExist) {
 		if _, err := os.Stat(dir); err != nil {
@@ -230,11 +230,11 @@ func mergeItems(ids set, items []osvItem, module string) Advisory {
 	return a
 }
 
-// isPrivate reports whether module matches the GOPRIVATE patterns, by the rules of the go
-// command: a pattern matches the module path or a leading part of it.
-func isPrivate(module, goprivate string) bool {
+// matchesModule reports whether module matches one of the patterns, which have commas between
+// them, by the rules of GOPRIVATE: a pattern matches the module path or a leading part of it.
+func matchesModule(module, patterns string) bool {
 	parts := strings.Split(module, "/")
-	for _, pattern := range strings.Split(goprivate, ",") {
+	for _, pattern := range strings.Split(patterns, ",") {
 		pattern = strings.TrimSuffix(strings.TrimSpace(pattern), "/")
 		n := strings.Count(pattern, "/") + 1
 		if pattern == "" || n > len(parts) {
@@ -246,6 +246,8 @@ func isPrivate(module, goprivate string) bool {
 	}
 	return false
 }
+
+func isPrivate(module, goprivate string) bool { return matchesModule(module, goprivate) }
 
 // goPrivate returns the GOPRIVATE setting that applies in dir.
 func goPrivate(dir string) (string, error) {
@@ -264,14 +266,28 @@ func originGo(dir, _ string) (func(module string) origin, error) {
 	}, err
 }
 
-// addAdvisories fills in the advisories of every public module.
+// addAdvisories fills in the advisories of every public module: of those that the project says
+// are public, and of those of unknown origin that match res.publicNames. Saved files are read for
+// an unknown origin too, because nothing is sent. The others stay nil: not looked up.
 func addAdvisories(eco *ecosystem, dir, packages, osvDir string, res *ScanResult, stderr io.Writer) error {
+	if eco.osvName == "" {
+		return nil
+	}
 	originOf, err := eco.origin(dir, packages)
 	if err != nil {
 		return err
 	}
+	skipped := 0
 	for _, d := range res.Dependencies {
-		if originOf(d.Module) != public {
+		if eco.name == "swiftpm" && !swiftInDatabase(d.Module, d.Version) {
+			continue
+		}
+		from := originOf(d.Module)
+		if from == unknownOrigin && osvDir == "" && !matchesModule(d.Module, res.publicNames) {
+			skipped++
+			continue
+		}
+		if from == private {
 			continue
 		}
 		advisories, err := lookupAdvisories(eco.osvName, osvDir, d.Module, d.Version)
@@ -292,6 +308,9 @@ func addAdvisories(eco *ecosystem, dir, packages, osvDir string, res *ScanResult
 			}
 		}
 		d.Advisories = advisories
+	}
+	if skipped > 0 {
+		fmt.Fprintf(stderr, "surgeon: warning: advisories not looked up for %d of %d modules, because it is not known whether they are public; name the public ones with --public\n", skipped, len(res.Dependencies))
 	}
 	return nil
 }

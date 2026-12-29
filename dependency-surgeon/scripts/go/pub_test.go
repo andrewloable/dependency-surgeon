@@ -291,3 +291,74 @@ func TestPubLockForms(t *testing.T) {
 func TestPubSeveralEcosystems(t *testing.T) {
 	wantEcosystemError(t, "", projectDir(t, "pubspec.yaml", "package.json"), "--ecosystem", "npm, pub")
 }
+
+// Older versions of Dart do not write package_graph.json. The needs are in every pubspec.yaml.
+func TestPubWithoutGraphFile(t *testing.T) {
+	dir := pubFixture(t, "app-transitive", map[string]string{"app": "toplib", "toplib": "baselib"})
+	_, want := scanDir(t, dir)
+	unlisted := guardOf(t, 1, "pub", dir).Unlisted
+	remove(t, dir, ".dart_tool", "package_graph.json")
+	_, got := scanDir(t, dir)
+	equal(t, "scan", got, want)
+	equal(t, "unlisted", guardOf(t, 1, "pub", dir).Unlisted, unlisted)
+	equal(t, "toplib kept", guardOf(t, 0, "pub", dir, "toplib").Unlisted, []string{})
+
+	remove(t, dir, "..", "pub-cache", "hosted", "pub.dev", "toplib-1.0.0", "pubspec.yaml")
+	pubScanError(t, dir, "toplib", "pub get")
+	remove(t, dir, ".dart_tool", "package_config.json")
+	pubScanError(t, dir, "package_config.json", "pub get")
+}
+
+// Development dependencies count for the app only, and every name has to be in pubspec.lock.
+func TestPubWithoutGraphFileNeeds(t *testing.T) {
+	spec := func(name, rest string) []string {
+		return []string{"../cache/" + name + "-1.0.0/pubspec.yaml", "name: " + name + "\nversion: 1.0.0\n" + rest}
+	}
+	files := append(spec("a", "dependencies:\n  b: ^1.0.0\ndev_dependencies:\n  not_there: any\n"), spec("b", "")...)
+	files = append(append(files, spec("d", "")...), "pubspec.yaml", "name: app\ndependencies:\n  a: any\ndev_dependencies:\n  d: any\n")
+	entries := hostedEntry("a", `"direct main"`) + hostedEntry("b", "transitive") + hostedEntry("d", `"direct dev"`)
+	dir := pubDir(t, entries, map[string]string{"app": "a", "app dev": "d", "a": "b"}, files...)
+	_, want := scanDir(t, dir)
+	remove(t, dir, ".dart_tool", "package_graph.json")
+	res, got := scanDir(t, dir)
+	equal(t, "scan", got, want)
+	equal(t, "unlisted", guardOf(t, 1, "pub", dir).Unlisted, []string{"a", "b", "d"})
+	equal(t, "d test_only", pubDependency(t, res, "d").TestOnly, true)
+
+	write(t, "name: a\nversion: 1.0.0\ndependencies: {b: ^1.0.0}\n", dir, "..", "cache", "a-1.0.0", "pubspec.yaml")
+	pubScanError(t, dir, "package a", "dependencies")
+	write(t, "name: a\nversion: 1.0.0\ndependencies:\n  c: any\n", dir, "..", "cache", "a-1.0.0", "pubspec.yaml")
+	pubScanError(t, dir, "package c", "pub get")
+	write(t, "name: a\nversion: 1.0.1\n", dir, "..", "cache", "a-1.0.0", "pubspec.yaml")
+	pubScanError(t, dir, "package a", "pub get")
+}
+
+func TestPubspecNeeds(t *testing.T) {
+	for text, want := range map[string]string{
+		"":                              "",
+		"name: x\ndependencies:\n":      "",
+		"dependencies: {}\n":            "",
+		"dependencies: # none\nname: x": "",
+		"---\n# note\ntopics:\n- dependencies\ndependencies:\n  a: ^1.0.0\n\n  # b: any\n# c\n  'd': \">=1.0.0 <2.0.0\"\n  \"e\":\n    git:\n      url: x\n  f:\ndev_dependencies:\n  g: any\n": "a d e f",
+		"dependencies :\r\n    a: any\r\n    b: {path: ../b}\r\nflutter:\r\n    uses: x\r\n":                                                                                                    "a b",
+		"description: >\n  dependencies:\n    x: any\n\"dependencies\":\n  a: any\n":                                                                                                            "a",
+		"description: \"some\n  text\"\ndependencies:\n  a: any":                                                                                                                                "a",
+		"\ufeffdependencies:\n  a: any\n": "a",
+	} {
+		got, err := pubspecNeeds([]byte(text), "dependencies")
+		if err != nil {
+			t.Errorf("%q: %v", text, err)
+		}
+		equal(t, text, strings.Join(got, " "), want)
+	}
+	for _, bad := range []string{
+		"dependencies: {a: any}\n", "dependencies: &x\n  a: any\n", "dependencies: *x\n", "{dependencies: {a: any}}\n",
+		"dependencies:\n  <<: *x\n", "dependencies:\n  ? a\n  : any\n", "dependencies:\n\ta: any\n", "dependencies:\n    a: any\n  b: any\n",
+		"dependencies:\n  - a\n", "dependencies:\n  {a: any}\n", "dependencies:\n  a\n", "dependencies:\n- a\n",
+		"dependencies:\n  a: any\ndependencies:\n  b: any\n", "?  dependencies\n: {a: any}\n", "\"dependenc\\u0069es\":\n  a: any\n",
+	} {
+		if got, err := pubspecNeeds([]byte(bad), "dependencies"); err == nil {
+			t.Errorf("%q: no error, but %q", bad, got)
+		}
+	}
+}

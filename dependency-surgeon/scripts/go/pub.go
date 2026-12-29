@@ -142,27 +142,118 @@ func loadPub(dir string) (*pubProject, error) {
 	return p, p.loadGraph()
 }
 
+// pubNeeds is one package of package_graph.json.
+type pubNeeds struct {
+	Name, Version   string
+	Dependencies    []string
+	DevDependencies []string
+}
+
+var (
+	pubVersion = regexp.MustCompile(`(?m)^version[ \t]*:[ \t]*["']?([^\s"'#]+)`)
+	yamlKey    = regexp.MustCompile(`^(?:"(\w[\w.-]*)"|'(\w[\w.-]*)'|(\w[\w.-]*))[ \t]*:(?:[ \t]+(.*))?$`)
+)
+
+// pubspecGraph returns what package_graph.json would say, for a version of Dart that does not
+// write it: from the pubspec.yaml of the app and of every package.
+func (p *pubProject) pubspecGraph() ([]pubNeeds, error) {
+	if err := p.loadDirs(); err != nil {
+		return nil, err
+	}
+	var graph []pubNeeds
+	for _, n := range append([]*pubNode{p.app}, sortedNodes(p.nodes)...) {
+		if n.dir == "" {
+			return nil, fmt.Errorf(".dart_tool/package_config.json does not have the package %s: %s", n.name, runPubGet)
+		}
+		spec, err := os.ReadFile(filepath.Join(n.dir, "pubspec.yaml"))
+		if err != nil {
+			return nil, fmt.Errorf("package %s: %w: %s", n.name, err, runPubGet)
+		}
+		g := pubNeeds{Name: n.name, Version: "0.0.0"} // what pub takes without a version
+		if m := pubVersion.FindSubmatch(withoutBOM(spec)); m != nil {
+			g.Version = string(m[1])
+		}
+		if g.Dependencies, err = pubspecNeeds(spec, "dependencies"); err == nil && n == p.app {
+			g.DevDependencies, err = pubspecNeeds(spec, "dev_dependencies")
+		}
+		if err != nil {
+			return nil, fmt.Errorf("package %s: %w", n.name, err)
+		}
+		graph = append(graph, g)
+	}
+	return graph, nil
+}
+
+func sortedNodes(nodes map[string]*pubNode) []*pubNode {
+	var out []*pubNode
+	for _, name := range sortedKeys(nodes) {
+		out = append(out, nodes[name])
+	}
+	return out
+}
+
+// pubspecNeeds returns the names in one section of a pubspec.yaml. YAML has more forms than the
+// one that is read here, a name per line. The others are an error, because a need that is
+// overlooked would look like one that is not there.
+func pubspecNeeds(spec []byte, section string) ([]string, error) {
+	var names []string
+	inside, found, depth := false, false, 0
+	for i, line := range strings.Split(string(withoutBOM(spec)), "\n") {
+		line = strings.TrimRight(line, "\r \t")
+		text := strings.TrimLeft(line, " ")
+		if text == "" || text[0] == '#' {
+			continue
+		}
+		indent := len(line) - len(text)
+		if !inside && indent > 0 || inside && depth > 0 && indent > depth {
+			continue // belongs to the line above
+		}
+		bad := fmt.Errorf("pubspec.yaml line %d: cannot read the names in %s in this form", i+1, section)
+		m := yamlKey.FindStringSubmatch(text)
+		if indent == 0 {
+			switch {
+			case m != nil:
+			case !inside && strings.ContainsRune("-]}%.", rune(text[0])): // an item, or the end of a list
+				continue
+			default:
+				return nil, bad
+			}
+			if inside = m[1]+m[2]+m[3] == section; !inside {
+				continue
+			}
+			value := strings.TrimSpace(pubYAMLRemark.ReplaceAllString(m[4], ""))
+			if found || value != "" && value != "{}" && value != "null" && value != "~" {
+				return nil, bad
+			}
+			found, depth = true, 0
+			continue
+		}
+		if m == nil || depth > 0 && indent != depth {
+			return nil, bad
+		}
+		depth = indent
+		names = append(names, m[1]+m[2]+m[3])
+	}
+	return names, nil
+}
+
 // loadGraph adds who needs whom, which pubspec.lock does not say.
 func (p *pubProject) loadGraph() error {
 	data, err := os.ReadFile(filepath.Join(p.app.dir, ".dart_tool", "package_graph.json"))
+	var graph struct{ Packages []pubNeeds }
+	source := ".dart_tool"
 	if errors.Is(err, os.ErrNotExist) {
-		return fmt.Errorf("no .dart_tool/package_graph.json in %s: %s", p.app.dir, runPubGet)
-	}
-	if err != nil {
-		return err
-	}
-	var graph struct {
-		Packages []struct {
-			Name, Version   string
-			Dependencies    []string
-			DevDependencies []string
+		if graph.Packages, err = p.pubspecGraph(); err != nil {
+			return fmt.Errorf("without .dart_tool/package_graph.json: %w", err)
 		}
-	}
-	if err := json.Unmarshal(data, &graph); err != nil {
+		source = ".dart_tool, which has no package_graph.json,"
+	} else if err != nil {
+		return err
+	} else if err := json.Unmarshal(data, &graph); err != nil {
 		return fmt.Errorf("package_graph.json: %w", err)
 	}
 	stale := func(name string) error {
-		return fmt.Errorf(".dart_tool does not agree with pubspec.lock about the package %s: %s", name, runPubGet)
+		return fmt.Errorf("%s does not agree with pubspec.lock about the package %s: %s", source, name, runPubGet)
 	}
 	seen := set{}
 	for _, g := range graph.Packages {
@@ -270,7 +361,7 @@ func pubThirdParty(nodes map[*pubNode]bool) set {
 }
 
 // guardPub is the dependency guard for pub.
-func guardPub(dir string, kept []Kept) (unlisted, keptUnused []string, err error) {
+func guardPub(dir, _ string, kept []Kept) (unlisted, keptUnused []string, err error) {
 	p, err := loadPub(dir)
 	if err != nil {
 		return nil, nil, err

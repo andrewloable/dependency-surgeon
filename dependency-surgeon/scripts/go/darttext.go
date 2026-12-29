@@ -11,6 +11,8 @@ import (
 type dartBlanker struct {
 	src, out []byte
 	texts    bool // blank the contents of strings too, but not the code in their ${ }
+
+	kotlin, java, groovy bool // the language, when it is not Dart
 }
 
 // blankDart returns src without its comments and, with texts set, without the contents of its
@@ -39,9 +41,14 @@ func (b *dartBlanker) code(i int, placeholder bool) int {
 			b.blank(i, end)
 			i = end
 		case bytes.HasPrefix(rest, []byte("/*")):
-			end := blockCommentEnd(b.src, i, true)
+			end := blockCommentEnd(b.src, i, !b.java && !b.groovy)
 			b.blank(i, end)
 			i = end
+		case rest[0] == '`' && b.kotlin: // a name can have quotes: fun `it's fine`()
+			if end := bytes.IndexAny(rest[1:], "`\n"); end >= 0 {
+				i += end
+			}
+			i += 2
 		case rest[0] == '\'' || rest[0] == '"':
 			raw := i > 0 && b.src[i-1] == 'r' && (i == 1 || !isWordByte(b.src[i-2]))
 			i = b.text(i, raw)
@@ -78,14 +85,20 @@ func (b *dartBlanker) text(i int, raw bool) int {
 		switch rest := b.src[i:]; {
 		case bytes.HasPrefix(rest, quote):
 			done(i)
-			return i + len(quote)
+			i += len(quote)
+			for b.kotlin && len(quote) == 3 && i < len(b.src) && b.src[i] == '"' {
+				i++ // of more than three quotes the last three end the text
+			}
+			return i
 		case rest[0] == '\n' && len(quote) == 1:
 			done(i)
 			return i
 		case raw:
 			i++
-		case rest[0] == '\\':
+		case rest[0] == '\\' && !(b.kotlin && len(quote) == 3):
 			i += 2
+		case b.java:
+			i++
 		case bytes.HasPrefix(rest, []byte("${")):
 			done(i)
 			i = b.code(i+2, true)

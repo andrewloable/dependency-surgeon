@@ -5,7 +5,8 @@ library code the app really uses and replaces the dependency with the standard l
 lines of the app's own code, or a pruned copy of that library code, as far as the license and
 the size of the job allow. Every change is checked against the test suite, and all code
 derived from a library is security-checked. It works on Go (since 0.1.0) and on JS/TS, .NET and Rust
-(since 0.2.0), and on Dart and Flutter (since 0.3.0).
+(since 0.2.0), on Dart and Flutter (since 0.3.0),
+and on Kotlin, Java, Swift and Objective-C (since 0.4.0).
 
 ## Decisions taken
 
@@ -534,7 +535,8 @@ folder of the replacement and an empty `packages` list.
 ## More ecosystems: JS/TS, .NET, Rust, Dart
 
 JS/TS (npm), .NET (NuGet) and Rust (cargo) were built after Go, in that order, for version 0.2.0.
-Dart and Flutter (pub) followed in 0.3.0. The workflow of nine steps, the license table and the security checklist are the same for all. The manifest
+Dart and Flutter (pub) followed in 0.3.0, Gradle, Swift Package Manager and CocoaPods in 0.4.0 (see
+"Mobile ecosystems"). The workflow of nine steps, the license table and the security checklist are the same for all. The manifest
 has one more field, `origin`. What each ecosystem adds is a reference file, fixtures, and support in the helper.
 
 ### Decisions
@@ -547,7 +549,7 @@ has one more field, `origin`. What each ecosystem adds is a reference file, fixt
   the helper for Linux, macOS and Windows with checksums and build provenance; the installer
   downloads and verifies one on request. Builds are reproducible, so anyone can rebuild and
   compare. Building from source stays possible.
-- **`--ecosystem`.** Every command takes `--ecosystem go|npm|nuget|cargo|pub`. Without it the
+- **`--ecosystem`.** Every command takes `--ecosystem go|npm|nuget|cargo|pub|gradle|swiftpm|cocoapods`. Without it the
   helper detects the ecosystem from the project file in `--dir`; when it finds more than one
   it stops and asks for the option.
 - **The helper still uses the Go standard library only**, and still never changes the app.
@@ -676,6 +678,27 @@ never to download one itself.
 - **pub:** each fixture has a `pub-cache/` folder in the form of pub's own cache, which `PUB_CACHE` points to.
   `.dart_tool/` holds paths of the computer and is never committed.
 
+### Mobile ecosystems
+
+| | Gradle | Swift Package Manager | CocoaPods |
+|---|---|---|---|
+| `ecosystem` value | `gradle` | `swiftpm` | `cocoapods` |
+| Advisory database name (OSV) | `Maven` | `SwiftURL` | none |
+| Project file (detection) | `settings.gradle`, `build.gradle`, or with `.kts` | `Package.swift`, or an Xcode project that names packages | `Podfile` |
+| Dependency graph read from | the lock files, with the needs from the descriptions in Gradle's cache | `Package.resolved`, with the needs from each `Package.swift` | `Podfile.lock` |
+| Source of a dependency is in | the sources jar, when it is published | `checkouts/` | `Pods/<Name>` |
+| Never sent to the advisory service | everything, when a repository is not one of the public ones, except names given with `--public` | everything, except names given with `--public` | everything |
+| Reachability | none | files, along the needs of the targets | none |
+| Manifest | `thirdparty/manifest.json` | `ThirdParty/manifest.json` | `ThirdParty/manifest.json` |
+| Reference file | `references/gradle.md` | `references/swiftpm.md` | `references/cocoapods.md` |
+| Fixtures | `testdata/gradle/` | `testdata/swiftpm/` | `testdata/cocoapods/` |
+
+- **Any version.** The helper recognises a file by its shape, never by a version number, and stops when it does
+  not know the shape. Tests with invented future versions guard this.
+- **It never runs a build file.** A `Package.swift`, a `Podfile` and a Gradle script are programs. They are read as
+  text; what cannot be read counts as a dependency in use, so that nothing is lost without a word.
+- **Unknown origin is not public.** `--public` takes the names from the developer, for every ecosystem.
+
 ## Build order
 
 1. **Fixtures.** The ten test apps. Check: each one builds and its tests pass.
@@ -721,6 +744,9 @@ never to download one itself.
 15. **Dart and Flutter:** fixtures, helper, `dart.md`, runs on the fixtures, one sample Dart app and one
     sample Flutter app with real packages. `tools/get-dart.sh` gets a fixed Dart version for the workflow.
 16. **Release 0.3.0.** Check: as for 0.2.0.
+17. **Gradle, Swift Package Manager, CocoaPods:** for each the fixtures, helper, reference file and runs on the
+    fixtures; one sample Android app and one sample iOS app with real packages in `testdata/samples/`.
+18. **Release 0.4.0.** Check: as for 0.2.0.
 
 ## Defaults chosen without asking (change any of these)
 

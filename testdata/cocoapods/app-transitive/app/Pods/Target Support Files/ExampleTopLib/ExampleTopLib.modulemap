@@ -1,0 +1,6 @@
+framework module ExampleTopLib {
+  umbrella header "ExampleTopLib-umbrella.h"
+
+  export *
+  module * { export * }
+}

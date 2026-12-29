@@ -208,12 +208,12 @@ try {
         Lacks ".agents"
     }
     Test-Case "project-not-git" {
-        Remove-Item .git
+        Remove-Item .git -Force
         Setup 2 "-Project"
         Yes (-not (Get-ChildItem -Force)) "nothing written"
     }
     Test-Case "project-no-commit" {
-        Remove-Item .git
+        Remove-Item .git -Force
         git init -q .
         . $projectAll
         git rev-parse -q --verify HEAD

@@ -1,0 +1,6 @@
+framework module ExampleParseLib {
+  umbrella header "ExampleParseLib-umbrella.h"
+
+  export *
+  module * { export * }
+}

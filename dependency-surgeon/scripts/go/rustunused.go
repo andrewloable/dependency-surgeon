@@ -13,7 +13,7 @@ const rustVis = `^\s*(?:pub(?:\s*\([^)]*\))?\s+)?`
 // the judge when one is deleted, and its own dead_code warnings find the rest.
 var rustLang = lang{
 	source:  func(name string) bool { return strings.HasSuffix(name, ".rs") },
-	prepare: func(src []byte) []byte { return blankRust(src, true) },
+	prepare: func(_ string, src []byte) []byte { return blankRust(src, true) },
 	declPatterns: []declPattern{
 		{"function", regexp.MustCompile(rustVis + `(?:(?:default|const|async|unsafe|extern(?:\s*"[^"]*")?)\s+)*fn\s+(?:r#)?([\pL_][\pL\pN_]*)`)},
 		{"type", regexp.MustCompile(rustVis + `(?:unsafe\s+)?(?:struct|enum|union|trait|type)\s+(?:r#)?([\pL_][\pL\pN_]*)`)},

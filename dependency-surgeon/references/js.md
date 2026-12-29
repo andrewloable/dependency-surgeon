@@ -31,6 +31,18 @@ Conventions:
   keeps package code from running; the others keep npm from contacting the network on its own.
 - The commands are written for a POSIX shell (macOS, Linux, Git Bash).
 
+The commands are those of a recent npm and Node. When the installed one does not know a command or an
+option, use the form beside it here:
+
+| When this is not known | Use |
+|---|---|
+| `npm ls --all` | `npm ls`, which then lists everything |
+| `npm pkg set` | write the line into `package.json` by hand |
+| `npm ci` | `npm install --ignore-scripts`, then `git diff --exit-code package-lock.json` |
+| `npm pack --pack-destination <temp>` | the same command without the option, run in `<temp>` |
+| `npm audit`, `npm audit signatures` | leave it out and write "not checked" in the report |
+| `node --test`, or its coverage option | the project's own test runner; without one, read the tests |
+
 Only npm is supported. When the app has `yarn.lock` or `pnpm-lock.yaml` and no `package-lock.json`,
 say so and stop.
 
@@ -68,6 +80,13 @@ surgeon scan --ecosystem npm --dir . > <temp>/scan.json
 It reads `package-lock.json` and the files in `node_modules`, and runs neither `npm` nor `node`.
 The lookup of advisories sends names and versions to the OSV database, never those of packages that
 do not come from `registry.npmjs.org`. Without the permission from step 1, add `--offline`.
+
+`package-lock.json` has one of two forms, and the scan reads both: a flat list `packages`, or a tree of
+`dependencies`, as older versions of npm write it. The tree does not name peer dependencies and commands.
+The scan takes them from `node_modules`, and stops when a package that is not optional is missing there. An
+install script that only the registry knows about has no flag `install_scripts` with this form. Do not
+change the form of the file on your own; when the developer wants the newer one, a newer npm writes it with
+`npm install --package-lock-only --ignore-scripts` (network).
 
 One record per package and version. The fields are those in `go.md`, "Scan". What differs:
 
@@ -165,8 +184,9 @@ An app that runs in a browser needs the same check against its browsers.
 npm uninstall <name> --offline <npm options>
 ```
 
-The package, and the packages only it needed, must be gone: `grep -nF '"node_modules/<name>"'
-package-lock.json` prints nothing. When npm says it needs the network (`ENOTCACHED`), ask the
+The package, and the packages only it needed, must be gone:
+`grep -nE '"(node_modules/)?<name>": \{' package-lock.json` prints nothing. In the tree form of the file a line
+can also be a copy that is nested in another package, which stays. When npm says it needs the network (`ENOTCACHED`), ask the
 developer, then run it without `--offline`.
 
 ### Path A: vendor the slice (rung 4)
@@ -288,7 +308,8 @@ Add one item to `entries` per dependency. `packages` has one item per copied fil
 ```
 
 `origin` is `public` when `resolved` of the package in `package-lock.json`, as it was before the
-removal, starts with `https://registry.npmjs.org/`; otherwise it is `private`. A private name is never
+removal, starts with `https://registry.npmjs.org/`; otherwise it is `private`. In the tree form an address can be in
+`version` instead of `resolved`; the same rule holds for it. A private name is never
 sent anywhere. Without the field an online
 `surgeon check` cannot look the entry up, and ends with exit code 2.
 
@@ -350,7 +371,8 @@ surgeon check --ecosystem npm
 ```
 
 The exit codes and the options are those in `go.md`, "Upstream fix check". The dependency guard reads
-only `package.json` and `package-lock.json`, so it works in CI before anything is installed.
+only `package.json` and `package-lock.json`, so it works in CI before anything is installed. With the tree
+form of the lockfile it can stop with "does not say what needs" a package: then run it after the install.
 
 Every advisory on copied or rewritten code is `check_by_hand`, because npm advisories name no
 functions. The exit code does not change for them: always look at the number in `check_by_hand`. Read

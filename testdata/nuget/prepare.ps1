@@ -21,6 +21,15 @@ try {
         exit 2
     }
 
+    # Build for the SDK in use: the files for another framework would have to be downloaded.
+    $sdk = dotnet --version
+    if ($LASTEXITCODE -ne 0) { throw 'dotnet --version failed' }
+    $framework = "<TargetFramework>net$($sdk.Split('.')[0]).0<"
+    Get-ChildItem -Path 'app/*.csproj', 'lib*/*/*.csproj' | ForEach-Object {
+        (Get-Content -Raw $_.FullName).Replace('<TargetFramework>net8.0<', $framework) |
+            Set-Content -NoNewline $_.FullName
+    }
+
     # The libraries are restored from the feed too, never from the network.
     New-Item -ItemType Directory -Force feed | Out-Null
     (Get-Content -Raw app/nuget.config).Replace('"../feed"', '"feed"').Replace('"packages" />', '"app/packages" />') |

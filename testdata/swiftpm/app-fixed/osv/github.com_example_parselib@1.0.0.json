@@ -1,0 +1,56 @@
+{
+  "vulns": [
+    {
+      "id": "GHSA-0000-0000-0001",
+      "aliases": [],
+      "summary": "parseSize crashes on empty input",
+      "affected": [
+        {
+          "package": {
+            "name": "github.com/example/parselib",
+            "ecosystem": "SwiftURL"
+          },
+          "ranges": [
+            {
+              "type": "SEMVER",
+              "events": [
+                {
+                  "introduced": "0"
+                },
+                {
+                  "fixed": "1.0.1"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "GHSA-0000-0000-0002",
+      "aliases": [],
+      "summary": "parseDuration crashes on empty input",
+      "affected": [
+        {
+          "package": {
+            "name": "github.com/example/parselib",
+            "ecosystem": "SwiftURL"
+          },
+          "ranges": [
+            {
+              "type": "SEMVER",
+              "events": [
+                {
+                  "introduced": "0"
+                },
+                {
+                  "fixed": "1.0.1"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

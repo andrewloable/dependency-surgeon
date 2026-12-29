@@ -1,0 +1,15 @@
+{
+  "originHash" : "0000000000000000000000000000000000000000000000000000000000000000",
+  "pins" : [
+    {
+      "identity" : "binkit",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/example/BinKit",
+      "state" : {
+        "revision" : "0000000000000000000000000000000000000000",
+        "version" : "1.0.0"
+      }
+    }
+  ],
+  "version" : 3
+}

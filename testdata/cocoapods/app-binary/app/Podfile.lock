@@ -1,0 +1,16 @@
+PODS:
+  - ExampleBinKit (1.0.0)
+
+DEPENDENCIES:
+  - ExampleBinKit (~> 1.0)
+
+SPEC REPOS:
+  trunk:
+    - ExampleBinKit
+
+SPEC CHECKSUMS:
+  ExampleBinKit: 325789787569215dac5a73d501000cc1df594db4
+
+PODFILE CHECKSUM: d14b652a07f27ed2e21027a5b3e9022fb979a631
+
+COCOAPODS: 1.17.0

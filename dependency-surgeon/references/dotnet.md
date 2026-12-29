@@ -34,15 +34,27 @@ Conventions:
   it once with `mktemp -d` and delete it at the end of the run.
 - `<id>` and `<version>` come from the scan record. Package ids ignore case.
 - The commands are written for a POSIX shell (macOS, Linux, Git Bash).
+- When the SDK does not know `dotnet list package` or `dotnet add <project> package`, use `dotnet package list` and
+  `dotnet package add`, or the other way round. When it does not know the option `--vulnerable`, write "not
+  checked".
 - `-p:NuGetAudit=false` keeps `dotnet restore` from fetching vulnerability data on its own. A restore
   still contacts the package source for every package that is not on this machine yet.
 
 Only C# is supported. For a project in F# or Visual Basic, and for `packages.config`, say so and
 stop.
 
+**Any .NET version works**, also later ones than this file names: the helper takes the framework names
+from the lock files as they are. Take the versions from the project, never from this file, and never
+change a target framework, a `global.json` or the installed SDK to make a step pass. A program built from
+a single `.cs` file (`#:package` lines) has no project file and is not supported: say so and stop.
+
 ## Setup
 
-1. `dotnet --version`. When it is missing, stop and tell the developer.
+1. `dotnet --version`, in the app's root, because a `global.json` there chooses the SDK. When it is
+   missing, stop and tell the developer. The SDK must be at least as new as the newest target
+   framework (error `NETSDK1045` when it is not). An older target framework builds with a newer SDK, but
+   its reference package may have to be downloaded, and its programs and tests need the runtime of that
+   version (`dotnet --list-runtimes`). When one is missing, tell the developer which, and stop.
 2. Get the helper program `surgeon`: see `references/helper.md`.
 3. Lock files: `git ls-files '*packages.lock.json'`. When it prints nothing, ask the developer for
    permission to turn them on. Then add this to a `PropertyGroup` of each project file, or of

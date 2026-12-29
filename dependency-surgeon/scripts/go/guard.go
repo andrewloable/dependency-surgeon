@@ -3,7 +3,7 @@ package main
 // unlistedModules is the dependency guard. unlisted are the third-party modules the app
 // reaches, tests included, without going through a kept module. keptUnused are the kept
 // modules that are no longer in the build.
-func unlistedModules(dir string, kept []Kept) (unlisted, keptUnused []string, err error) {
+func unlistedModules(dir, _ string, kept []Kept) (unlisted, keptUnused []string, err error) {
 	b, err := loadBuild(dir)
 	if err != nil {
 		return nil, nil, err

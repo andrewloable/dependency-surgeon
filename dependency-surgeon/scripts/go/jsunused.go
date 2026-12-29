@@ -11,7 +11,7 @@ import (
 // step to catch a wrong deletion, so this errs towards keeping.
 var jsLang = lang{
 	source:  isJS,
-	prepare: jsText,
+	prepare: func(_ string, src []byte) []byte { return jsText(src) },
 	declPatterns: []declPattern{
 		// A default export is left out: who imports it gives it a name of its own.
 		{"function", regexp.MustCompile(`^(?:export\s+)?(?:async\s+)?function\s*\*?\s*([\w$]+)`)},

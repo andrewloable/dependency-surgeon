@@ -106,8 +106,8 @@ this scan: a `Podfile` is another ecosystem, with its own run (`cocoapods.md`).
   group or another entitlement.
 - **Count the tests that ran.** XCTest writes `Executed <n> tests`, Swift Testing `Test run with <n> tests`; an app can
   have both, and each says nothing about the other. A scheme can pass without running any. `swift test` ends with 1 and
-  `no tests found` when there are none. Then ask how the app is tested, and add that command to the baseline: a
-  self-test, a run with a known result.
+  `no tests found` when there are none: that is not a red baseline. Leave `swift test` out, ask how the app is tested,
+  and take that command instead: a self-test, a run with a known result.
 - A package app for iOS only does not build with `swift build`, which builds for this computer. Use `<xcode>` in its
   folder: `xcodebuild -list` shows its schemes.
 - Package count: the number of records in the scan of step 2 with `test_only` false, and the number of all.
@@ -130,7 +130,8 @@ surgeon scan --ecosystem swiftpm --dir . > <temp>/scan.json
 An address does not say whether everybody can read the repository. So the scan looks up nothing by itself:
 `advisories` is `null`, which is not a clean result. With the developer's yes, name the public ones before you choose a
 rung, for example `--public 'github.com/apple/*,github.com/owner/name'`. It cannot be used together with `--offline`.
-A package that is pinned to a branch or a revision is never looked up, and `advisories` stays `null`. Few advisories
+A package that is pinned to a branch or a revision, or that comes from a repository in a local folder, is never looked
+up, and `advisories` stays `null`. Few advisories
 exist for Swift packages: an empty list says little. Look at the releases page too, when the developer allows it.
 
 One record per package. The fields are those in `go.md`, "Scan". What differs:
@@ -179,7 +180,7 @@ Everything else is in `licenses.md`.
 
 | Flag | Meaning |
 |---|---|
-| `binary` | a library without source. It cannot be copied as a slice: rungs 1 to 3, or keep |
+| `binary` | a library without source, so its number of lines is unknown, also when it is given as 0. It cannot be copied as a slice: rungs 1 to 3, or keep |
 | `macro` | a program that runs inside the compiler. It brings `swift-syntax`. Write out by hand what it generates, see Pitfalls |
 | `build_plugin` | a program that runs during the build. Its result can be committed instead, see Pitfalls |
 | `c_code`, `asm` | C, C++ or assembler: memory errors are possible. In a package app it needs a module of its own |
@@ -267,6 +268,16 @@ keeps no pictures on disk, and `Codable` is stricter than most JSON libraries: p
 
    ```
    xcrun llvm-cov show -instr-profile "$(find .build -name default.profdata | head -1)" "$(find .build -path '*.xctest/Contents/MacOS/*' -type f | head -1)" <file>
+   ```
+
+   Package app without a test target, with its self-test. `<bin>` is what
+   `swift build --scratch-path <temp>/cov --show-bin-path` prints:
+
+   ```
+   swift build --enable-code-coverage --scratch-path <temp>/cov
+   LLVM_PROFILE_FILE=<temp>/self.profraw <bin>/<program> <self-test arguments>
+   xcrun llvm-profdata merge <temp>/self.profraw -o <temp>/self.profdata
+   xcrun llvm-cov show -instr-profile <temp>/self.profdata <bin>/<program> <file>
    ```
 
    Xcode app: `<xcode> -enableCodeCoverage YES -resultBundlePath <temp>/tests.xcresult test`, then
@@ -394,7 +405,8 @@ Dependencies", "Add Local"), after the remote one is removed. In `project.pbxpro
 `XCLocalSwiftPackageReference` with a `relativePath`. The helper counts it as the app's own code.
 
 **Packages the copied code needs** came with it; now the app needs a line of its own for each, with the exact version from
-`Package.resolved`. Then each gets the same treatment, deepest first: license gate, copy, prune. Prune the parent first.
+`Package.resolved`. Finish the package that needs the others first, its pruning included: that often removes the need for
+some of them. Then give each one that is still needed the same treatment: license gate, copy, prune.
 
 **Prune in rounds.**
 
@@ -437,7 +449,8 @@ The checklist is in `security-check.md`. The Swift and Objective-C side of it:
   ```
 
 - Tools: the compiler without new warnings. Package app: `swift test --sanitize=address` and
-  `swift test --sanitize=thread`. Xcode app: `<xcode> analyze`, which reads C and Objective-C, and
+  `swift test --sanitize=thread`; without a test target
+  `swift run --sanitize=address <program> <self-test arguments>`. Xcode app: `<xcode> analyze`, which reads C and Objective-C, and
   `<xcode> -enableAddressSanitizer YES test`. Use SwiftLint only when the project already has it.
 - Weaknesses to read for: `!`, `try!`, `as!` and an index without a check on outside input, which stop the app; `try?`
   that hides an error; arithmetic on outside numbers, which stops the app on overflow; `Unsafe...Pointer` without a check
@@ -484,7 +497,8 @@ copied file, with its path in the package, and an empty `symbols` list, because 
 field an online `surgeon check` cannot look the entry up, and ends with exit code 2.
 
 For a dependency that was replaced (Path B), `mode` is `reimplemented`, `path` is the file or folder of the replacement,
-and `packages` is `[]`. When the file exists, add items to its lists, leave the other items as they are, and update
+and `packages` is `[]`. When the replacement is in several files, name the folder that holds them, or the most
+important file. When the file exists, add items to its lists, leave the other items as they are, and update
 `skill_version`.
 
 A dependency that stays gets an item in `kept`, with the name from the scan record. It covers the packages that only it
@@ -556,12 +570,14 @@ surgeon check --ecosystem swiftpm
 For an Xcode app that still has packages do Setup, point 4, first, and add `--packages-dir <temp>/packages`. The exit codes
 and the options are those in `go.md`, "Upstream fix check".
 
-Every advisory on copied or rewritten code is `check_by_hand`, because these advisories name no functions. The exit code
+In `surgeon check` every advisory on copied or rewritten code is `check_by_hand`, because these advisories name no functions. The exit code
 does not change for them: always look at the number in `check_by_hand`. Read each advisory, find the code it is about, and
 decide from the kept files:
 
 - the vulnerable code was not copied, or was pruned away: say so in the report;
 - it was kept: port the fix.
+
+An advisory about code that was not copied comes back as `check_by_hand` in every run. Repeat the reason in each report.
 
 **Get the sources** of the copied version and of the fixed one (network; ask first). This only downloads and runs nothing.
 The first command shows how the tags are written, `1.0.1` or `v1.0.1`:

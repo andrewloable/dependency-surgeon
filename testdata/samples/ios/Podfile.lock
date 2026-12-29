@@ -1,0 +1,30 @@
+PODS:
+  - CocoaLumberjack/Core (3.8.5)
+  - CocoaLumberjack/Swift (3.8.5):
+    - CocoaLumberjack/Core
+  - MBProgressHUD (1.2.1)
+  - SnapKit (5.7.1)
+  - Toast (4.1.1)
+
+DEPENDENCIES:
+  - CocoaLumberjack/Swift (~> 3.8.5)
+  - MBProgressHUD (~> 1.2)
+  - SnapKit (~> 5.7)
+  - Toast (~> 4.1)
+
+SPEC REPOS:
+  trunk:
+    - CocoaLumberjack
+    - MBProgressHUD
+    - SnapKit
+    - Toast
+
+SPEC CHECKSUMS:
+  CocoaLumberjack: 6a459bc897d6d80bd1b8c78482ec7ad05dffc3f0
+  MBProgressHUD: f121d854e55faed3280c1e271729bb80cdf6dab6
+  SnapKit: d612e99e678a2d3b95bf60b0705ed0a35c03484a
+  Toast: 1f5ea13423a1e6674c4abdac5be53587ae481c4e
+
+PODFILE CHECKSUM: 6fc01714065ce76cb08eaff074ce26f3c6c4372f
+
+COCOAPODS: 1.17.0

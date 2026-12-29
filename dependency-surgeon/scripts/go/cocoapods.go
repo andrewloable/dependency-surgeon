@@ -166,7 +166,7 @@ func checkPodfile(dir, checksum string) error {
 		}
 		return fmt.Errorf("%s was changed after Podfile.lock was written: %s", name, runPodInstall)
 	}
-	return nil
+	return errors.New("Podfile.lock is there, but its Podfile is not: restore the Podfile, or, when CocoaPods has left the app, delete Podfile.lock and Pods too")
 }
 
 // parse reads the text of Podfile.lock and returns the checksum of the Podfile.

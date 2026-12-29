@@ -378,16 +378,21 @@ func TestPodCheckWithoutPodfile(t *testing.T) {
 		files []string
 		want  int
 	}{
-		"all gone":         {[]string{"App.xcodeproj/project.pbxproj"}, 0},
-		"workspace":        {[]string{"App.xcworkspace/contents.xcworkspacedata"}, 0},
-		"no Xcode project": {nil, 2},
-		"Pods is left":     {[]string{"App.xcodeproj/project.pbxproj", "Pods/A/a.m"}, 2},
-		"Podfile is left":  {[]string{"App.xcodeproj/project.pbxproj", "Podfile"}, 2},
+		"all gone":          {[]string{"App.xcodeproj/project.pbxproj"}, 0},
+		"workspace":         {[]string{"App.xcworkspace/contents.xcworkspacedata"}, 0},
+		"no Xcode project":  {nil, 2},
+		"Pods is left":      {[]string{"App.xcodeproj/project.pbxproj", "Pods/A/a.m"}, 2},
+		"Podfile is left":   {[]string{"App.xcodeproj/project.pbxproj", "Podfile"}, 2},
+		"lock file is left": {[]string{"App.xcodeproj/project.pbxproj", "Podfile.lock"}, 2},
 	} {
 		dir := t.TempDir()
 		write(t, `{"version": 1, "kept": [], "entries": []}`, dir, "ThirdParty", "manifest.json")
 		for _, file := range c.files {
-			write(t, "", dir, file)
+			text := ""
+			if file == "Podfile.lock" {
+				text = "PODFILE CHECKSUM: da39a3ee5e6b4b0d3255bfef95601890afd80709\n\nCOCOAPODS: 1.17.0\n"
+			}
+			write(t, text, dir, file)
 		}
 		var out, errs bytes.Buffer
 		if got := run([]string{"check", "--offline", "--ecosystem", "cocoapods", "--dir", dir}, &out, &errs); got != c.want {

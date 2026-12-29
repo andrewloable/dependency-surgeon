@@ -5,6 +5,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"os"
 	"path/filepath"
 )
 
@@ -75,6 +76,14 @@ func runCheck(args []string, stdout, stderr io.Writer) int {
 	originOf, err := e.origin(*dir, *packages)
 	if err != nil {
 		return fail(stderr, err)
+	}
+	for _, entry := range m.Entries {
+		if entry.Ecosystem != e.name || entry.Path == "" {
+			continue
+		}
+		if _, err := os.Stat(filepath.Join(*dir, filepath.FromSlash(entry.Path))); errors.Is(err, os.ErrNotExist) {
+			fmt.Fprintf(stderr, "surgeon: warning: %s: the manifest says its code is in %s, but nothing is there\n", entry.Module, entry.Path)
+		}
 	}
 	res, err := checkEntries(m, e, originOf, *osvDir, *offline, stderr)
 	if err != nil {

@@ -41,6 +41,9 @@ compiles the sources of the pods and of the app directly.
 
 `ExampleParseLib` 1.0.0 crashes for an empty text; that bug is deliberate.
 
+The `Podfile`s name an old macOS. A newer Xcode can refuse it when you make a real project from a fixture: raise it in
+the copy. `build.sh` does not read it.
+
 ## Running them
 
 `bash tests/test-fixtures.sh cocoapods`, from the root of the repository, works on a copy. It needs macOS with

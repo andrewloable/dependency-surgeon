@@ -568,7 +568,7 @@ has one more field, `origin`. What each ecosystem adds is a reference file, fixt
 | `ecosystem` value | `go` | `npm` | `nuget` | `cargo` | `pub` |
 | Advisory database name (OSV) | `Go` | `npm` | `NuGet` | `crates.io` | `Pub` |
 | Project file (detection) | `go.mod` | `package.json` | `*.csproj`, `*.sln` or `*.slnx` | `Cargo.toml` | `pubspec.yaml` |
-| Dependency graph read from | `go list` | `package-lock.json` (version 2 or 3) | `packages.lock.json` | `Cargo.lock` | `pubspec.lock`, with the edges from `.dart_tool/package_graph.json` |
+| Dependency graph read from | `go list` | `package-lock.json` | `packages.lock.json` | `Cargo.lock` | `pubspec.lock`, with the edges from `.dart_tool/package_graph.json` |
 | Source of a dependency is in | the module cache | `node_modules/<name>` | the global packages folder, `<id>/<version>/` | the folder `cargo metadata` names | the folder `.dart_tool/package_config.json` names |
 | Third-party means | not the main module | a lockfile entry under `node_modules/` that is not a link into the project | a lock file entry whose type is not `Project` | a `Cargo.lock` package with a `source` line | a lock file entry whose source is `hosted` or `git` |
 | Never sent to the advisory service | matches `GOPRIVATE` | `resolved` does not start with `https://registry.npmjs.org/` | `.nupkg.metadata` names a source other than `https://api.nuget.org/v3/index.json`, or is missing; with a local folder as source the origin is unknown | `source` is not `registry+https://github.com/rust-lang/crates.io-index` | `source` is not `hosted` with the address `https://pub.dev` or `https://pub.dartlang.org` |

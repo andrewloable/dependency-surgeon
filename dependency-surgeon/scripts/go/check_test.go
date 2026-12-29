@@ -160,7 +160,7 @@ func TestCheckOriginNotRecorded(t *testing.T) {
 	for recorded, skipped := range map[string]string{"": "origin not recorded", "private": "private module", "public": ""} {
 		*seen = nil
 		manifest := manifestFile(t, `{"version": 1, "entries": [{"ecosystem": "npm", "module": "gone", "version": "1.0.0", "origin": "`+recorded+`",
-			"mode": "reimplemented", "path": "x"}]}`)
+			"mode": "reimplemented", "path": "package-lock.json"}]}`)
 		var out, errOut bytes.Buffer
 		equal(t, "exit code", run([]string{"check", "--manifest", manifest, "--dir", npmProjectDir(t, `"": {}`)}, &out, &errOut), map[bool]int{true: 2}[recorded == ""])
 		equal(t, "skipped", strings.Contains(out.String(), `"skipped"`), skipped != "")
@@ -170,4 +170,16 @@ func TestCheckOriginNotRecorded(t *testing.T) {
 	}
 	surgeon(t, 2, "check", "--dir", npmProjectDir(t, `"": {}`), "--manifest", manifestFile(t,
 		`{"version": 1, "entries": [{"ecosystem": "npm", "module": "a", "version": "1", "origin": "Public", "mode": "reimplemented", "path": "x"}]}`))
+}
+
+func TestCheckMissingPath(t *testing.T) {
+	const warning = "but nothing is there"
+	for path, want := range map[string]bool{"internal/thirdparty/example.com/parselib": false, "internal/thirdparty/moved": true} {
+		manifest := parselibManifest(t, `"path": "internal/thirdparty/example.com/parselib"`, `"path": "`+path+`"`)
+		var stdout, stderr bytes.Buffer
+		code := runCheck([]string{"--manifest", manifest, "--dir", fixture(t, "app-fixed/app"), "--offline"}, &stdout, &stderr)
+		if code != 0 || strings.Contains(stderr.String(), warning) != want {
+			t.Errorf("%s: exit code %d, stderr %q", path, code, stderr.String())
+		}
+	}
 }

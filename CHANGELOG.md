@@ -5,6 +5,8 @@ the current version is in `dependency-surgeon/VERSION`.
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-29
+
 ### Added
 
 - Android, Kotlin and Java support, for Gradle projects with dependency locking. The skill offers to turn
@@ -13,6 +15,7 @@ the current version is in `dependency-surgeon/VERSION`.
   CocoaPods. There is no advisory database for pods, and the report says so. Carthage is not supported.
 - `surgeon scan --public PATTERNS` names the libraries that may be looked up when the project does not say
   whether they are public. When libraries are skipped for that reason, the scan now says so.
+- `surgeon check` warns when the manifest names copied code that is not there.
 - JS/TS: lock files of npm 5 and 6. Dart: projects whose SDK writes no `package_graph.json`.
 
 ### Changed

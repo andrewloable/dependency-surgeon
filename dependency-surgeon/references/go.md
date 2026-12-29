@@ -69,7 +69,8 @@ surgeon scan --dir . > <temp>/scan.json
 
 The lookup of advisories sends module paths and versions to the OSV database, never those that
 match `GOPRIVATE`. Without the permission from step 1, add `--offline`. `--osv-dir DIR` reads
-saved answers from a folder instead of the network.
+saved answers from a folder instead of the network. A module without a file in that folder counts as one
+without advisories, so an empty list then says only that nothing was saved.
 
 With more than one target, run it once per target (`GOOS=<os> GOARCH=<arch> surgeon scan ...`)
 and combine the records: a module, package or symbol counts when any target has it.

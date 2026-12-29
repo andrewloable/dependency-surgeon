@@ -166,12 +166,18 @@ what many small pods were written for: `URLSession` for requests, `Codable` and 
 `NSLayoutAnchor` for layout, `CryptoKit` for hashes, `os_log` for logging, `NSRegularExpression` for patterns. The compiler
 reports a call that needs a newer system; never raise the deployment target for it without asking.
 
+**To move to a fixed version** before copying: write that version into the line of the `Podfile`, as in
+`pod '<pod>', '1.0.1'`, and run `pod install`. With a requirement such as `'~> 1.0'` it would keep the version of the lock
+file. In `git diff -- Podfile.lock` only this pod may have changed.
+
 ## 5. Coverage of the call sites
 
 1. **The trial build** finds the call sites, and proves for the compiler that a pod is unused. Start from a state
    that is staged or committed (see "Checkpoint and undo"). Delete the line of the pod in the `Podfile`, run
-   `pod install`, and build as in step 1. The compiler stops a file at the first missing import: put `//` before
-   those lines and build again, now it names the calls. Then undo, also when a command failed on the way:
+   `pod install`, and build as in step 1, with `-IDEBuildingContinueBuildingAfterErrors=YES` at the end. Without that
+   option the build ends at the first error and names only some of the files. The compiler stops a file at the
+   first missing import: put `//` before those lines and build again, now it names the calls. Compare the files
+   with the text search in point 2. Then undo, also when a command failed on the way:
 
    ```
    git restore --worktree -- .
@@ -216,20 +222,39 @@ only the pod and what left with it may differ. Run the baseline and start the ap
 
 1. **Copy** from `Pods/<pod>/` to `<copied>`: the source files and headers the app needs, with the license and notice
    files. Keep the header comments. When the compiler names something that is missing, copy the file it is in; do
-   not guess.
+   not guess. CocoaPods makes the files in `Pods/` read-only, and `cp` keeps that: `chmod -R u+w <copied>`.
 2. **Remove the pod** as in rung 1, without the baseline. With both in the build, every class is there twice.
 3. **Add the files to the app's target.** A project whose folders are kept in step with the disk has
    `PBXFileSystemSynchronizedRootGroup` in `<name>.xcodeproj/project.pbxproj`; there a file in such a folder belongs to
-   the target by itself. In any other project, each `.swift`, `.m`, `.mm` and `.c` file and each resource must be
-   added: ask the developer to drag the folder into Xcode, or edit the project with the Ruby library `xcodeproj`
-   that comes with CocoaPods. Check it: every copied source file must show up in the build output.
+   the target by itself. `ThirdParty/` in the root folder is not in such a folder, and do not make it one: its
+   `LICENSE` files and the manifest would be copied into the app, and two files named `LICENSE` stop the build with
+   "Multiple commands produce". So in every project, each `.swift`, `.m`, `.mm` and `.c` file and each resource must be
+   added: ask the developer to drag the files into Xcode, or edit the project after `pod install` with the Ruby
+   library `xcodeproj` that comes with CocoaPods:
+
+   ```ruby
+   require 'xcodeproj'
+   project = Xcodeproj::Project.open('<name>.xcodeproj')
+   target = project.targets.find { |t| t.name == '<target>' }
+   group = project.main_group.find_subpath('ThirdParty', true)
+   Dir['<copied>/**/*.{h,swift,m,mm,c}'].sort.each do |path|
+     file = group.new_file(path)
+     target.add_file_references([file]) unless path.end_with?('.h')
+   end
+   project.save
+   ```
+
+   Run it once per pod, with the Ruby that `pod` uses: `bundle exec ruby` with a `Gemfile`. Otherwise read the file that
+   `command -v pod` names. It can be a shell script that sets `GEM_HOME` and starts another file; the first line of
+   that one names the Ruby. Check it: every copied source file must show up in the build output.
 4. **Fit them in.**
    - Swift: the code is now part of the app's module. Delete `import <module>` in the app and in the copied files, and
      `<module>.` in front of names. Two types of the same name now collide: rename the copied one. Change `public` and
      `open` to nothing.
    - Objective-C: change `#import <Module/Header.h>` and `@import Module;` to `#import "Header.h"`. When the compiler
      does not find it, use the path from the file with the line. **Keep the prefixes of the names.** When Swift
-     calls the code, add the header to the app's bridging header.
+     calls the code, add the header to the app's bridging header. When the app has none, create
+     `<target>-Bridging-Header.h` and name it in the build setting `SWIFT_OBJC_BRIDGING_HEADER` of the target.
    - `arc_off`: set `-fno-objc-arc` as a compiler flag for each such file. Which ones: they have it in
      `Pods/Pods.xcodeproj/project.pbxproj`, so look before step 2.
    - Categories and `+load` stay as they are. Compiled into the app itself they need no linker flag; in a static
@@ -379,7 +404,7 @@ Run each check. One that fails is a finding in the report, with a proposed fix.
 |---|---|---|
 | The lock file is committed | `git ls-files --error-unmatch Podfile.lock` | it fails |
 | It fits the `Podfile` | `surgeon check --ecosystem cocoapods` | it says that the `Podfile` was changed |
-| CI installs strictly from it | `git grep -nE -e 'pod install' -e 'pod update' -- ':!*.md' ':!Pods'` | a CI file has `pod update`, or `pod install` without `--deployment` |
+| CI installs strictly from it | `git grep -nE -e 'pod install' -e 'pod update' -- ':!*.md' ':!*.pbxproj' ':!Pods'` | a CI file has `pod update`, or `pod install` without `--deployment` |
 | Nothing follows a branch | `git grep -nE -e ':branch' -e 'branch:' -e ':head' -- Podfile` | a line is printed |
 | Pods from Git are fixed | `git grep -nE -e ':git' -e 'git:' -- Podfile` | a line has no `:commit`. A tag can be moved |
 | Sources are encrypted | `git grep -n 'http://' -- Podfile Podfile.lock` | a line is printed |

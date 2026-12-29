@@ -1,0 +1,750 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 46;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		0D0A16C09D4A1ED9F2998E90 /* SceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = A338FA71929D08926B856486 /* SceneDelegate.swift */; };
+		14C873A18FB2AD202697EBA5 /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 2426B90EB6D2513697BFFDF9 /* Foundation.framework */; };
+		29D29CB3AE431E3248929A14 /* Observation.swift in Sources */ = {isa = PBXBuildFile; fileRef = B9FB76FDB70B4CC4499470F7 /* Observation.swift */; };
+		2E98DD949028324003D622E5 /* DaylightTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 002BF2123F46D1AEE439D609 /* DaylightTests.swift */; };
+		3E7D6867D95D9CD171CFCBEA /* MarqueeLabel in Frameworks */ = {isa = PBXBuildFile; productRef = 5BE924BEB1215799C2EA620A /* MarqueeLabel */; };
+		4317FCFFE09EAC13F26640F3 /* NetworkStatus.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9B794270653305FFD12CD303 /* NetworkStatus.swift */; };
+		48C49343D9B26D7580858C56 /* SwiftSoup in Frameworks */ = {isa = PBXBuildFile; productRef = A4A75011EFB86C459F25692D /* SwiftSoup */; };
+		4B58FD90AE436ADC4A2AC832 /* Solar in Frameworks */ = {isa = PBXBuildFile; productRef = 685E8A66E3C83806763E6B2A /* Solar */; };
+		55EE1240E62BCD0E48B122D9 /* Daylight.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D0FE9B34247A0B7E6B168C8 /* Daylight.swift */; };
+		5664DB9F59520BE3EB09AC25 /* Reachability in Frameworks */ = {isa = PBXBuildFile; productRef = 9B10D63409E55A7956F638CC /* Reachability */; };
+		58EC7B7687A649F3E6B26321 /* Pods_Pondlog.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 18CA16B0513B6A082263BB3B /* Pods_Pondlog.framework */; };
+		5F83C58ABEEB1989B5DBC637 /* ObservationsViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAFC819F85EDEECC55FD07DE /* ObservationsViewController.swift */; };
+		62C8E1F78763478018EE3979 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 22A217B0D9DEC2D365188F8D /* AppDelegate.swift */; };
+		6643C4C328514A1EE37EED9A /* AppLog.swift in Sources */ = {isa = PBXBuildFile; fileRef = 91CBC853ABCBD32A7B0B2A4D /* AppLog.swift */; };
+		689536F30AABD0C2B8E3F01E /* PondApiTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1278BA5F2E92BF436C699985 /* PondApiTests.swift */; };
+		68BA04ABBD3E73EF8F6CC53F /* PhotoArchiveTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C515376B0CFDB7037A571C3A /* PhotoArchiveTests.swift */; };
+		6D58A14FCB3B536E957C4990 /* Main.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 266E27AB4F874E7831B6230A /* Main.storyboard */; };
+		6FF10DA71854D8C8684B5F69 /* OHHTTPStubsSwift in Frameworks */ = {isa = PBXBuildFile; productRef = EDCAD40D842903A04AE3BBA6 /* OHHTTPStubsSwift */; };
+		807383B74169D17A10C883E4 /* PondApi.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAC20D706BA9527999ACB421 /* PondApi.swift */; };
+		9CA5EBA1F62C89AE7C5E0124 /* OHHTTPStubs in Frameworks */ = {isa = PBXBuildFile; productRef = 05A9FB1955F548E86A5AC3CC /* OHHTTPStubs */; };
+		B910005A5AF0FCDC1A4A6715 /* FailureNotice.m in Sources */ = {isa = PBXBuildFile; fileRef = FD9FF8FE20F54C9478F70431 /* FailureNotice.m */; };
+		D0437E29834AED95638AC197 /* NoteTextTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 852E708F43AAEAD246E047A4 /* NoteTextTests.swift */; };
+		E10B42523F4831A72E71260A /* Pods_PondlogTests.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 293FA1D285F4D0186D2F4DD9 /* Pods_PondlogTests.framework */; };
+		F07055397582DF849E883D90 /* Algorithms in Frameworks */ = {isa = PBXBuildFile; productRef = 85840C56B914CD17F5B0D45A /* Algorithms */; };
+		F1317DCB5031312ECFFDBD1C /* PhotoArchive.swift in Sources */ = {isa = PBXBuildFile; fileRef = 59C5C94C70DC5CB12E63EBF4 /* PhotoArchive.swift */; };
+		F274F1455296AA5F58BF507C /* ZIPFoundation in Frameworks */ = {isa = PBXBuildFile; productRef = 6347F338CFA0BB8945FE0237 /* ZIPFoundation */; };
+		F3B0305F7768562D4EBB29BA /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 2426B90EB6D2513697BFFDF9 /* Foundation.framework */; };
+		F5CE6DF4FCEC5D0026221752 /* NoteText.swift in Sources */ = {isa = PBXBuildFile; fileRef = EC80C1549C0AE39F16F29D42 /* NoteText.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		29FC3F73F70A01BD5B51CCF6 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 5116D180752B750D1A8AD557 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 8032FC74F05EFA4762FD1A5A;
+			remoteInfo = Pondlog;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXFileReference section */
+		002BF2123F46D1AEE439D609 /* DaylightTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = DaylightTests.swift; sourceTree = "<group>"; };
+		03EF62501702676DDA8D8201 /* Pondlog.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Pondlog.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		1278BA5F2E92BF436C699985 /* PondApiTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PondApiTests.swift; sourceTree = "<group>"; };
+		18CA16B0513B6A082263BB3B /* Pods_Pondlog.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = Pods_Pondlog.framework; sourceTree = BUILT_PRODUCTS_DIR; };
+		22A217B0D9DEC2D365188F8D /* AppDelegate.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
+		2426B90EB6D2513697BFFDF9 /* Foundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Foundation.framework; path = Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS26.0.sdk/System/Library/Frameworks/Foundation.framework; sourceTree = DEVELOPER_DIR; };
+		293FA1D285F4D0186D2F4DD9 /* Pods_PondlogTests.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = Pods_PondlogTests.framework; sourceTree = BUILT_PRODUCTS_DIR; };
+		3E41C363E2CCFE1AE0966811 /* PondlogTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = PondlogTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		4D0FE9B34247A0B7E6B168C8 /* Daylight.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Daylight.swift; sourceTree = "<group>"; };
+		59C5C94C70DC5CB12E63EBF4 /* PhotoArchive.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PhotoArchive.swift; sourceTree = "<group>"; };
+		852E708F43AAEAD246E047A4 /* NoteTextTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = NoteTextTests.swift; sourceTree = "<group>"; };
+		8F8175D19ED51C96257EB6F3 /* Pods-Pondlog.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-Pondlog.release.xcconfig"; path = "Target Support Files/Pods-Pondlog/Pods-Pondlog.release.xcconfig"; sourceTree = "<group>"; };
+		90FFF08227E85A01AEA3FC36 /* FailureNotice.h */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.h; path = FailureNotice.h; sourceTree = "<group>"; };
+		91CBC853ABCBD32A7B0B2A4D /* AppLog.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AppLog.swift; sourceTree = "<group>"; };
+		9B794270653305FFD12CD303 /* NetworkStatus.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = NetworkStatus.swift; sourceTree = "<group>"; };
+		A338FA71929D08926B856486 /* SceneDelegate.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SceneDelegate.swift; sourceTree = "<group>"; };
+		AAC20D706BA9527999ACB421 /* PondApi.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PondApi.swift; sourceTree = "<group>"; };
+		AACD3340DF0D295AB91371A2 /* Pods-PondlogTests.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-PondlogTests.debug.xcconfig"; path = "Target Support Files/Pods-PondlogTests/Pods-PondlogTests.debug.xcconfig"; sourceTree = "<group>"; };
+		AAFC819F85EDEECC55FD07DE /* ObservationsViewController.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ObservationsViewController.swift; sourceTree = "<group>"; };
+		B765D6DC829C9B5EBD117393 /* Pondlog-Bridging-Header.h */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.h; path = "Pondlog-Bridging-Header.h"; sourceTree = "<group>"; };
+		B9FB76FDB70B4CC4499470F7 /* Observation.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Observation.swift; sourceTree = "<group>"; };
+		BDE6D4E543FD231ECDD95F52 /* Info.plist */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		C515376B0CFDB7037A571C3A /* PhotoArchiveTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PhotoArchiveTests.swift; sourceTree = "<group>"; };
+		D0B12F64159406D6ED82AD4B /* Pods-Pondlog.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-Pondlog.debug.xcconfig"; path = "Target Support Files/Pods-Pondlog/Pods-Pondlog.debug.xcconfig"; sourceTree = "<group>"; };
+		EC80C1549C0AE39F16F29D42 /* NoteText.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = NoteText.swift; sourceTree = "<group>"; };
+		FD4C781B2BB2BDACB2D6E9D4 /* Pods-PondlogTests.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-PondlogTests.release.xcconfig"; path = "Target Support Files/Pods-PondlogTests/Pods-PondlogTests.release.xcconfig"; sourceTree = "<group>"; };
+		FD9FF8FE20F54C9478F70431 /* FailureNotice.m */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.objc; path = FailureNotice.m; sourceTree = "<group>"; };
+		FFA32359A72C7A518160A016 /* Base */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = file.storyboard; name = Base; path = Base.lproj/Main.storyboard; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		0866E16BA55AEFBA2D939145 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				14C873A18FB2AD202697EBA5 /* Foundation.framework in Frameworks */,
+				9CA5EBA1F62C89AE7C5E0124 /* OHHTTPStubs in Frameworks */,
+				6FF10DA71854D8C8684B5F69 /* OHHTTPStubsSwift in Frameworks */,
+				E10B42523F4831A72E71260A /* Pods_PondlogTests.framework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		F4FA65A6535AC5B338EFF503 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				F3B0305F7768562D4EBB29BA /* Foundation.framework in Frameworks */,
+				F07055397582DF849E883D90 /* Algorithms in Frameworks */,
+				5664DB9F59520BE3EB09AC25 /* Reachability in Frameworks */,
+				3E7D6867D95D9CD171CFCBEA /* MarqueeLabel in Frameworks */,
+				4B58FD90AE436ADC4A2AC832 /* Solar in Frameworks */,
+				48C49343D9B26D7580858C56 /* SwiftSoup in Frameworks */,
+				F274F1455296AA5F58BF507C /* ZIPFoundation in Frameworks */,
+				58EC7B7687A649F3E6B26321 /* Pods_Pondlog.framework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		0E17D12E1DAEAC16D78876A3 /* PondlogTests */ = {
+			isa = PBXGroup;
+			children = (
+				002BF2123F46D1AEE439D609 /* DaylightTests.swift */,
+				852E708F43AAEAD246E047A4 /* NoteTextTests.swift */,
+				C515376B0CFDB7037A571C3A /* PhotoArchiveTests.swift */,
+				1278BA5F2E92BF436C699985 /* PondApiTests.swift */,
+			);
+			name = PondlogTests;
+			path = PondlogTests;
+			sourceTree = "<group>";
+		};
+		10D35088EA76A01643D83D06 /* Pondlog */ = {
+			isa = PBXGroup;
+			children = (
+				22A217B0D9DEC2D365188F8D /* AppDelegate.swift */,
+				91CBC853ABCBD32A7B0B2A4D /* AppLog.swift */,
+				4D0FE9B34247A0B7E6B168C8 /* Daylight.swift */,
+				90FFF08227E85A01AEA3FC36 /* FailureNotice.h */,
+				FD9FF8FE20F54C9478F70431 /* FailureNotice.m */,
+				BDE6D4E543FD231ECDD95F52 /* Info.plist */,
+				9B794270653305FFD12CD303 /* NetworkStatus.swift */,
+				EC80C1549C0AE39F16F29D42 /* NoteText.swift */,
+				B9FB76FDB70B4CC4499470F7 /* Observation.swift */,
+				AAFC819F85EDEECC55FD07DE /* ObservationsViewController.swift */,
+				59C5C94C70DC5CB12E63EBF4 /* PhotoArchive.swift */,
+				AAC20D706BA9527999ACB421 /* PondApi.swift */,
+				B765D6DC829C9B5EBD117393 /* Pondlog-Bridging-Header.h */,
+				A338FA71929D08926B856486 /* SceneDelegate.swift */,
+				266E27AB4F874E7831B6230A /* Main.storyboard */,
+			);
+			name = Pondlog;
+			path = Pondlog;
+			sourceTree = "<group>";
+		};
+		704F20AD70C7ACE6010EA767 = {
+			isa = PBXGroup;
+			children = (
+				848FCFC1A40BA40BB27006D9 /* Products */,
+				8A5D62CDE12FA8B2187598D9 /* Frameworks */,
+				10D35088EA76A01643D83D06 /* Pondlog */,
+				0E17D12E1DAEAC16D78876A3 /* PondlogTests */,
+				9BEA225BBB516FC207B8A3D5 /* Pods */,
+			);
+			sourceTree = "<group>";
+		};
+		848FCFC1A40BA40BB27006D9 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				03EF62501702676DDA8D8201 /* Pondlog.app */,
+				3E41C363E2CCFE1AE0966811 /* PondlogTests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		8A5D62CDE12FA8B2187598D9 /* Frameworks */ = {
+			isa = PBXGroup;
+			children = (
+				CA38094D1DA42C99876B6483 /* iOS */,
+				18CA16B0513B6A082263BB3B /* Pods_Pondlog.framework */,
+				293FA1D285F4D0186D2F4DD9 /* Pods_PondlogTests.framework */,
+			);
+			name = Frameworks;
+			sourceTree = "<group>";
+		};
+		9BEA225BBB516FC207B8A3D5 /* Pods */ = {
+			isa = PBXGroup;
+			children = (
+				8F8175D19ED51C96257EB6F3 /* Pods-Pondlog.release.xcconfig */,
+				D0B12F64159406D6ED82AD4B /* Pods-Pondlog.debug.xcconfig */,
+				FD4C781B2BB2BDACB2D6E9D4 /* Pods-PondlogTests.release.xcconfig */,
+				AACD3340DF0D295AB91371A2 /* Pods-PondlogTests.debug.xcconfig */,
+			);
+			name = Pods;
+			path = Pods;
+			sourceTree = "<group>";
+		};
+		CA38094D1DA42C99876B6483 /* iOS */ = {
+			isa = PBXGroup;
+			children = (
+				2426B90EB6D2513697BFFDF9 /* Foundation.framework */,
+			);
+			name = iOS;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		8032FC74F05EFA4762FD1A5A /* Pondlog */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = DB8FEB9CDA5BBB9A748A2F03 /* Build configuration list for PBXNativeTarget "Pondlog" */;
+			buildPhases = (
+				64F9A40358094BC833243C02 /* [CP] Check Pods Manifest.lock */,
+				6D1BB8BD56AB5DF9B422359A /* Sources */,
+				F4FA65A6535AC5B338EFF503 /* Frameworks */,
+				996B2DB60E097BF310C05EBE /* Resources */,
+				336FAD70CC804EDCC106BE53 /* [CP] Embed Pods Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = Pondlog;
+			packageProductDependencies = (
+				85840C56B914CD17F5B0D45A /* Algorithms */,
+				9B10D63409E55A7956F638CC /* Reachability */,
+				5BE924BEB1215799C2EA620A /* MarqueeLabel */,
+				685E8A66E3C83806763E6B2A /* Solar */,
+				A4A75011EFB86C459F25692D /* SwiftSoup */,
+				6347F338CFA0BB8945FE0237 /* ZIPFoundation */,
+			);
+			productName = Pondlog;
+			productReference = 03EF62501702676DDA8D8201 /* Pondlog.app */;
+			productType = "com.apple.product-type.application";
+		};
+		DFC54664B2DF537D7FC41B67 /* PondlogTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 05204B2363C5FE51FA5F0C32 /* Build configuration list for PBXNativeTarget "PondlogTests" */;
+			buildPhases = (
+				B7342FA8793865285EBC7044 /* [CP] Check Pods Manifest.lock */,
+				CE819B6E89157DE991830D5F /* Sources */,
+				0866E16BA55AEFBA2D939145 /* Frameworks */,
+				89DE2FC0F74BF98B6E481CB1 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				00DB48E340C89BD77C8A629C /* PBXTargetDependency */,
+			);
+			name = PondlogTests;
+			packageProductDependencies = (
+				05A9FB1955F548E86A5AC3CC /* OHHTTPStubs */,
+				EDCAD40D842903A04AE3BBA6 /* OHHTTPStubsSwift */,
+			);
+			productName = PondlogTests;
+			productReference = 3E41C363E2CCFE1AE0966811 /* PondlogTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		5116D180752B750D1A8AD557 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				LastSwiftUpdateCheck = 1600;
+				LastUpgradeCheck = 1600;
+			};
+			buildConfigurationList = 78CE5D14818A65873B0659C4 /* Build configuration list for PBXProject "Pondlog" */;
+			compatibilityVersion = "Xcode 3.2";
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = 704F20AD70C7ACE6010EA767;
+			minimizedProjectReferenceProxies = 0;
+			packageReferences = (
+				67331EE31BC3B78F319EA3D1 /* XCRemoteSwiftPackageReference "swift-algorithms" */,
+				1E3687930424A50FD7E325CB /* XCRemoteSwiftPackageReference "Reachability.swift" */,
+				FE7CCD1F2AA0EC94D7C27F7D /* XCRemoteSwiftPackageReference "MarqueeLabel" */,
+				8F87F2763F32D95290EF6BAD /* XCRemoteSwiftPackageReference "Solar" */,
+				9B9224BA2CD8E05F554B695E /* XCRemoteSwiftPackageReference "SwiftSoup" */,
+				11DBE9098D5247E25C8CBFD5 /* XCRemoteSwiftPackageReference "ZIPFoundation" */,
+				174F803419E013F02B70C893 /* XCRemoteSwiftPackageReference "OHHTTPStubs" */,
+			);
+			preferredProjectObjectVersion = 100;
+			productRefGroup = 848FCFC1A40BA40BB27006D9 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				8032FC74F05EFA4762FD1A5A /* Pondlog */,
+				DFC54664B2DF537D7FC41B67 /* PondlogTests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		89DE2FC0F74BF98B6E481CB1 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		996B2DB60E097BF310C05EBE /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				6D58A14FCB3B536E957C4990 /* Main.storyboard in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXShellScriptBuildPhase section */
+		336FAD70CC804EDCC106BE53 /* [CP] Embed Pods Frameworks */ = {
+			isa = PBXShellScriptBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputPaths = (
+				"${PODS_ROOT}/Target Support Files/Pods-Pondlog/Pods-Pondlog-frameworks.sh",
+				"${BUILT_PRODUCTS_DIR}/CocoaLumberjack/CocoaLumberjack.framework",
+				"${BUILT_PRODUCTS_DIR}/MBProgressHUD/MBProgressHUD.framework",
+				"${BUILT_PRODUCTS_DIR}/SnapKit/SnapKit.framework",
+				"${BUILT_PRODUCTS_DIR}/Toast/Toast.framework",
+			);
+			name = "[CP] Embed Pods Frameworks";
+			outputPaths = (
+				"${TARGET_BUILD_DIR}/${FRAMEWORKS_FOLDER_PATH}/CocoaLumberjack.framework",
+				"${TARGET_BUILD_DIR}/${FRAMEWORKS_FOLDER_PATH}/MBProgressHUD.framework",
+				"${TARGET_BUILD_DIR}/${FRAMEWORKS_FOLDER_PATH}/SnapKit.framework",
+				"${TARGET_BUILD_DIR}/${FRAMEWORKS_FOLDER_PATH}/Toast.framework",
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "\"${PODS_ROOT}/Target Support Files/Pods-Pondlog/Pods-Pondlog-frameworks.sh\"\n";
+			showEnvVarsInLog = 0;
+		};
+		64F9A40358094BC833243C02 /* [CP] Check Pods Manifest.lock */ = {
+			isa = PBXShellScriptBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+				"${PODS_PODFILE_DIR_PATH}/Podfile.lock",
+				"${PODS_ROOT}/Manifest.lock",
+			);
+			name = "[CP] Check Pods Manifest.lock";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+				"$(DERIVED_FILE_DIR)/Pods-Pondlog-checkManifestLockResult.txt",
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "diff \"${PODS_PODFILE_DIR_PATH}/Podfile.lock\" \"${PODS_ROOT}/Manifest.lock\" > /dev/null\nif [ $? != 0 ] ; then\n    # print error to STDERR\n    echo \"error: The sandbox is not in sync with the Podfile.lock. Run 'pod install' or update your CocoaPods installation.\" >&2\n    exit 1\nfi\n# This output is used by Xcode 'outputs' to avoid re-running this script phase.\necho \"SUCCESS\" > \"${SCRIPT_OUTPUT_FILE_0}\"\n";
+			showEnvVarsInLog = 0;
+		};
+		B7342FA8793865285EBC7044 /* [CP] Check Pods Manifest.lock */ = {
+			isa = PBXShellScriptBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+				"${PODS_PODFILE_DIR_PATH}/Podfile.lock",
+				"${PODS_ROOT}/Manifest.lock",
+			);
+			name = "[CP] Check Pods Manifest.lock";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+				"$(DERIVED_FILE_DIR)/Pods-PondlogTests-checkManifestLockResult.txt",
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "diff \"${PODS_PODFILE_DIR_PATH}/Podfile.lock\" \"${PODS_ROOT}/Manifest.lock\" > /dev/null\nif [ $? != 0 ] ; then\n    # print error to STDERR\n    echo \"error: The sandbox is not in sync with the Podfile.lock. Run 'pod install' or update your CocoaPods installation.\" >&2\n    exit 1\nfi\n# This output is used by Xcode 'outputs' to avoid re-running this script phase.\necho \"SUCCESS\" > \"${SCRIPT_OUTPUT_FILE_0}\"\n";
+			showEnvVarsInLog = 0;
+		};
+/* End PBXShellScriptBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		6D1BB8BD56AB5DF9B422359A /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				62C8E1F78763478018EE3979 /* AppDelegate.swift in Sources */,
+				6643C4C328514A1EE37EED9A /* AppLog.swift in Sources */,
+				55EE1240E62BCD0E48B122D9 /* Daylight.swift in Sources */,
+				B910005A5AF0FCDC1A4A6715 /* FailureNotice.m in Sources */,
+				4317FCFFE09EAC13F26640F3 /* NetworkStatus.swift in Sources */,
+				F5CE6DF4FCEC5D0026221752 /* NoteText.swift in Sources */,
+				29D29CB3AE431E3248929A14 /* Observation.swift in Sources */,
+				5F83C58ABEEB1989B5DBC637 /* ObservationsViewController.swift in Sources */,
+				F1317DCB5031312ECFFDBD1C /* PhotoArchive.swift in Sources */,
+				807383B74169D17A10C883E4 /* PondApi.swift in Sources */,
+				0D0A16C09D4A1ED9F2998E90 /* SceneDelegate.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		CE819B6E89157DE991830D5F /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				2E98DD949028324003D622E5 /* DaylightTests.swift in Sources */,
+				D0437E29834AED95638AC197 /* NoteTextTests.swift in Sources */,
+				68BA04ABBD3E73EF8F6CC53F /* PhotoArchiveTests.swift in Sources */,
+				689536F30AABD0C2B8E3F01E /* PondApiTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		00DB48E340C89BD77C8A629C /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			name = Pondlog;
+			target = 8032FC74F05EFA4762FD1A5A /* Pondlog */;
+			targetProxy = 29FC3F73F70A01BD5B51CCF6 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin PBXVariantGroup section */
+		266E27AB4F874E7831B6230A /* Main.storyboard */ = {
+			isa = PBXVariantGroup;
+			children = (
+				FFA32359A72C7A518160A016 /* Base */,
+			);
+			name = Main.storyboard;
+			sourceTree = "<group>";
+		};
+/* End PBXVariantGroup section */
+
+/* Begin XCBuildConfiguration section */
+		237DD793E823BDFD7CEF206D /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = D0B12F64159406D6ED82AD4B /* Pods-Pondlog.debug.xcconfig */;
+			buildSettings = {
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				INFOPLIST_FILE = Pondlog/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				PRODUCT_BUNDLE_IDENTIFIER = com.example.sampleapp;
+				SDKROOT = iphoneos;
+				SWIFT_OBJC_BRIDGING_HEADER = "Pondlog/Pondlog-Bridging-Header.h";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		7CAE66D3F180C50284DFC424 /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = FD4C781B2BB2BDACB2D6E9D4 /* Pods-PondlogTests.release.xcconfig */;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.example.sampleapp.tests;
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Pondlog.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Pondlog";
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		9C7F2DE3D288A262228779A3 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+		A1481A8755551DCCA8799506 /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 8F8175D19ED51C96257EB6F3 /* Pods-Pondlog.release.xcconfig */;
+			buildSettings = {
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				INFOPLIST_FILE = Pondlog/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				PRODUCT_BUNDLE_IDENTIFIER = com.example.sampleapp;
+				SDKROOT = iphoneos;
+				SWIFT_OBJC_BRIDGING_HEADER = "Pondlog/Pondlog-Bridging-Header.h";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		CD29D8A37499751C9709A02F /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = AACD3340DF0D295AB91371A2 /* Pods-PondlogTests.debug.xcconfig */;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.example.sampleapp.tests;
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Pondlog.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Pondlog";
+			};
+			name = Debug;
+		};
+		F89E32B006CA9143ED53252C /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"DEBUG=1",
+					"$(inherited)",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		05204B2363C5FE51FA5F0C32 /* Build configuration list for PBXNativeTarget "PondlogTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				7CAE66D3F180C50284DFC424 /* Release */,
+				CD29D8A37499751C9709A02F /* Debug */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		78CE5D14818A65873B0659C4 /* Build configuration list for PBXProject "Pondlog" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				F89E32B006CA9143ED53252C /* Debug */,
+				9C7F2DE3D288A262228779A3 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		DB8FEB9CDA5BBB9A748A2F03 /* Build configuration list for PBXNativeTarget "Pondlog" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A1481A8755551DCCA8799506 /* Release */,
+				237DD793E823BDFD7CEF206D /* Debug */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+
+/* Begin XCRemoteSwiftPackageReference section */
+		11DBE9098D5247E25C8CBFD5 /* XCRemoteSwiftPackageReference "ZIPFoundation" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/weichsel/ZIPFoundation";
+			requirement = {
+				kind = exactVersion;
+				version = 0.9.17;
+			};
+		};
+		174F803419E013F02B70C893 /* XCRemoteSwiftPackageReference "OHHTTPStubs" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/AliSoftware/OHHTTPStubs";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 9.1.0;
+			};
+		};
+		1E3687930424A50FD7E325CB /* XCRemoteSwiftPackageReference "Reachability.swift" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/ashleymills/Reachability.swift";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 5.2.4;
+			};
+		};
+		67331EE31BC3B78F319EA3D1 /* XCRemoteSwiftPackageReference "swift-algorithms" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/apple/swift-algorithms";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 1.2.0;
+			};
+		};
+		8F87F2763F32D95290EF6BAD /* XCRemoteSwiftPackageReference "Solar" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/ceeK/Solar";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 3.0.1;
+			};
+		};
+		9B9224BA2CD8E05F554B695E /* XCRemoteSwiftPackageReference "SwiftSoup" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/scinfu/SwiftSoup";
+			requirement = {
+				kind = upToNextMinorVersion;
+				minimumVersion = 2.11.3;
+			};
+		};
+		FE7CCD1F2AA0EC94D7C27F7D /* XCRemoteSwiftPackageReference "MarqueeLabel" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/cbpowell/MarqueeLabel";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 4.5.0;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		05A9FB1955F548E86A5AC3CC /* OHHTTPStubs */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 174F803419E013F02B70C893 /* XCRemoteSwiftPackageReference "OHHTTPStubs" */;
+			productName = OHHTTPStubs;
+		};
+		5BE924BEB1215799C2EA620A /* MarqueeLabel */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = FE7CCD1F2AA0EC94D7C27F7D /* XCRemoteSwiftPackageReference "MarqueeLabel" */;
+			productName = MarqueeLabel;
+		};
+		6347F338CFA0BB8945FE0237 /* ZIPFoundation */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 11DBE9098D5247E25C8CBFD5 /* XCRemoteSwiftPackageReference "ZIPFoundation" */;
+			productName = ZIPFoundation;
+		};
+		685E8A66E3C83806763E6B2A /* Solar */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 8F87F2763F32D95290EF6BAD /* XCRemoteSwiftPackageReference "Solar" */;
+			productName = Solar;
+		};
+		85840C56B914CD17F5B0D45A /* Algorithms */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 67331EE31BC3B78F319EA3D1 /* XCRemoteSwiftPackageReference "swift-algorithms" */;
+			productName = Algorithms;
+		};
+		9B10D63409E55A7956F638CC /* Reachability */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 1E3687930424A50FD7E325CB /* XCRemoteSwiftPackageReference "Reachability.swift" */;
+			productName = Reachability;
+		};
+		A4A75011EFB86C459F25692D /* SwiftSoup */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 9B9224BA2CD8E05F554B695E /* XCRemoteSwiftPackageReference "SwiftSoup" */;
+			productName = SwiftSoup;
+		};
+		EDCAD40D842903A04AE3BBA6 /* OHHTTPStubsSwift */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 174F803419E013F02B70C893 /* XCRemoteSwiftPackageReference "OHHTTPStubs" */;
+			productName = OHHTTPStubsSwift;
+		};
+/* End XCSwiftPackageProductDependency section */
+	};
+	rootObject = 5116D180752B750D1A8AD557 /* Project object */;
+}

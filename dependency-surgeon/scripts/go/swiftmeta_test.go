@@ -195,6 +195,7 @@ func TestAppleFlags(t *testing.T) {
 		{"a.c", "", "c_code"},
 		{"a.cpp", "", "c_code"},
 		{"a.h", "int f(void);", "c_code"},
+		{"a.h", "//\n//  Lib.h\n//\n", ""},
 		{"a.h", "@interface A\n@end", "objc"},
 		{"a.S", "", "asm"},
 		{"a.s", "", "asm"},

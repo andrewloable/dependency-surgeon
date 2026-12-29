@@ -107,7 +107,7 @@ func appleFlags(files []string) set {
 		if appleHeader.MatchString(file) {
 			if appleObjCHeader.Match(src) {
 				flags.add("objc")
-			} else {
+			} else if len(bytes.TrimSpace(src)) > 0 { // not only comments
 				plainHeader = true
 			}
 		}

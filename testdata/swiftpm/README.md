@@ -34,7 +34,8 @@ repositories, which are not committed, so each fixture has two sides:
 | `app-binary` | version 3 | an Xcode project; `BinKit` has a `.binaryTarget`, an `.xcframework` without a library in it. Only for reading |
 | `app-macro` | version 3 | `genkit` has a `.macro` and a build tool `.plugin`, and the app uses both. Only for reading |
 
-`parselib` 1.0.0 crashes on an empty text; that bug is deliberate. `app-fixed` has no `Package.resolved`
+`parselib` 1.0.0 crashes on an empty text; that bug is deliberate. Both versions also crash when a number is too
+large for an `Int`: something for the security check to find. `app-fixed` has no `Package.resolved`
 because SwiftPM writes none for an app without packages.
 
 ## Running them

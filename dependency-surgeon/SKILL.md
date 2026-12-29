@@ -176,6 +176,7 @@ it is the answer. Do not ask the question below for the same library.
 - The code has a hard risk flag. The language reference names them.
 - The code is security-sensitive and fixed often: cryptography, secure transport, authentication,
   parsers of outside input. Losing upstream fixes can cost more than the risk that is removed.
+  A parser of a few lines that you can read in full does not count; the other three always do.
 
 Show both risks and the numbers:
 

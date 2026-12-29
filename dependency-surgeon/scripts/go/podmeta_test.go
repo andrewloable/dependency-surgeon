@@ -275,6 +275,16 @@ func TestPodNamedElsewhere(t *testing.T) {
 	}
 }
 
+func TestPodDataFiles(t *testing.T) {
+	for file, want := range map[string]bool{
+		"words.txt": true, "Kit/table.json": true, "model.dat": true,
+		"LICENSE.txt": false, "README.mdown": false, "Changes.txt": false, "Kit.modulemap": false, "a.hpp": false, "run": false, "gen.py": false, ".swiftlint.yml": false,
+	} {
+		res, _ := podScan(t, podApp(t, podLockOf("Kit", "Kit"), "Pods/Kit/a.m\nx\n", "Pods/Kit/"+file+"\nx\n"))
+		equal(t, file, slices.Contains(one(t, res).Flags, "resources"), want)
+	}
+}
+
 // There is no source to look into.
 func TestPodWithoutSource(t *testing.T) {
 	for name, files := range map[string][]string{

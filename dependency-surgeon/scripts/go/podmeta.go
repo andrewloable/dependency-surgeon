@@ -191,6 +191,8 @@ func podRead(pods, name string) (*podContent, error) {
 			if !podNoName.MatchString(e.Name()) && !strings.Contains(strings.ToLower(path.Dir(rel)), ".bundle") {
 				c.resources.add(podResourceName(rel))
 			}
+		case e.Type().IsRegular() && !inLibrary && !podLibrary.MatchString(rel) && ext != "" && !strings.HasSuffix(rel, ".swift") && !isObjC(rel) && !podNoData.MatchString(e.Name()):
+			c.flags.add("resources") // CocoaPods keeps only what the pod names: this is data that it reads
 		}
 		if !e.Type().IsRegular() {
 			return nil
@@ -694,6 +696,9 @@ func podOwnDir(dir, name string) string {
 	}
 	return ""
 }
+
+// podNoData matches files that are neither source nor data: documents, scripts and parts of the build.
+var podNoData = regexp.MustCompile(`(?i)^(?:readme|licen[cs]e|copying|notice|change|history|authors|\.)|\.(?:md|mdown|markdown|rst|modulemap|podspec|pch|inc|inl|ipp|tpp|def|s|asm|sh|rb|py|pl)$`)
 
 // podLicense is findLicense for a folder that can have links or files of any size.
 func podLicense(dir string) (License, error) {

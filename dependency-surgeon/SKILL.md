@@ -94,7 +94,8 @@ manifest path from it. It is "the language reference" below. When it does not ex
 the skill, say that the ecosystem is not supported yet and stop.
 
 - Project files of several ecosystems in the root: ask which one to work on. One run handles one
-  ecosystem. Pass the choice to the helper with its `--ecosystem` option.
+  ecosystem. Pass the choice to the helper with its `--ecosystem` option. A run starts from a clean tree, so
+  the developer reviews and commits the first run before the second: say so at the end of the first.
 - No project file in the root (a repository with several apps): ask which folder is the app.
 
 ## The workflow
@@ -196,6 +197,7 @@ version first, with several advisories to the highest of them: update the depend
 and scan again. When there is no fixed version, or the move breaks the app, ask. A test that pins the very
 behaviour the advisory is about has to change with it: show the developer that change. The developer can
 name the rung ("vendor this one, do not reimplement").
+The move to the fixed version is also for a dependency that stays: make it before the `kept` item is written.
 The license gate and the security check still apply; when the license gate forbids it, say so and ask.
 
 ### 5. Coverage of the call sites
@@ -255,7 +257,8 @@ After each dependency:
 
 - **Manifest entry**: `ecosystem`, `module`, `version`, `mode` (`vendored` or `reimplemented`),
   `license`, `date`, `path`, `packages` with the kept `symbols`, `security_findings`, and
-  `applied_fixes`. For a replaced dependency it names the module and version that was replaced.
+  `applied_fixes`. For a replaced dependency it names the module and version that was replaced. One that was
+  only deleted gets no entry.
 - **`kept` item** for a dependency that stays: `ecosystem`, `module`, `reason`, `date`. A module
   that a kept one needs is covered by it.
 - **Notices**: one entry in the notices file per copied module, as in `references/licenses.md`.
@@ -270,7 +273,8 @@ At the end of the run:
    The language reference has the commands. Ask before you edit a CI file.
 2. Run the baseline and the numbers of step 1 again, and the helper's `check`.
 3. Fill in the report template below, write it to the report file, replacing the previous one, and
-   show a summary in the conversation.
+   show a summary in the conversation. When the previous one is about another ecosystem of the same app, keep
+   its content and add this run.
 4. In the mode "remove dependencies", stage everything once more. Leave the changes for the
    developer to review and commit.
 

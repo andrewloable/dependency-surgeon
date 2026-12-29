@@ -25,7 +25,8 @@ What is different from Go:
   have a `prepare_command` that runs while it is installed, and script phases that run in every build. The
   helper runs none of them: it reads files.
 
-An app that also has Swift packages is done in two runs, one per ecosystem. Both write the same manifest.
+An app that also has Swift packages is done in two runs, one per ecosystem, with a commit of the developer in between.
+Both write the same manifest. `surgeon` takes `--packages-dir` only for the Swift packages, not for the pods.
 
 Conventions:
 
@@ -75,8 +76,11 @@ plugin is named (`pubspec.yaml`, `package.json`), in a run for that ecosystem.
   ```
   xcodebuild -list -workspace <name>.xcworkspace
   xcodebuild -workspace <name>.xcworkspace -scheme <scheme> -destination '<destination>' \
-    -derivedDataPath <temp>/derived build test
+    -derivedDataPath <temp>/derived CODE_SIGNING_ALLOWED=NO build test
   ```
+
+  Leave out `CODE_SIGNING_ALLOWED=NO` when tests need the keychain or another entitlement. When the app also has Swift
+  packages, add `-clonedSourcePackagesDirPath <temp>/packages` to both commands.
 
   The first lists the schemes. `xcodebuild -showdestinations` with the same workspace and scheme lists the
   destinations. Build every scheme and platform that ships. Leave out `test` for a scheme that has no tests.
@@ -184,7 +188,8 @@ file. In `git diff -- Podfile.lock` only this pod may have changed.
    pod install --deployment
    ```
 
-   `git status --porcelain` must be as before, and the baseline must pass.
+   `git status --porcelain` must be as before, and the baseline must pass. When the pod is unused and is to be deleted
+   anyway, do point 2 now, and keep the result in place of the undo.
 2. **What the compiler does not see.** Objective-C calls methods by name, so a call to a missing category compiles
    when the value has the type `id`, and fails while the app runs. Search for the module, the classes and the
    method names of the pod as text:
@@ -246,7 +251,7 @@ only the pod and what left with it may differ. Run the baseline and start the ap
 
    Run it once per pod, with the Ruby that `pod` uses: `bundle exec ruby` with a `Gemfile`. Otherwise read the file that
    `command -v pod` names. It can be a shell script that sets `GEM_HOME` and starts another file; the first line of
-   that one names the Ruby. Check it: every copied source file must show up in the build output.
+   that one names the Ruby. Set `GEM_HOME` as the script does, and not `GEM_PATH`. Check it: every copied source file must show up in the build output.
 4. **Fit them in.**
    - Swift: the code is now part of the app's module. Delete `import <module>` in the app and in the copied files, and
      `<module>.` in front of names. Two types of the same name now collide: rename the copied one. Change `public` and
@@ -307,6 +312,17 @@ folder Pods, and removes the script phases that the Podfile added. What should I
 After a yes: `pod deintegrate <name>.xcodeproj`, look at `git diff --stat`, and run the baseline with
 `-project <name>.xcodeproj` in place of `-workspace`. The workspace stays and still names the `Pods` project.
 Offer to delete it when it holds nothing but the app and `Pods`.
+
+**When the app also has Swift packages, move their lock file first.** `Package.resolved` is in the workspace. A build with
+`-project` does not read it there, takes newer versions without a word, and ends with 0. So before the first such build:
+
+```
+mkdir -p <name>.xcodeproj/project.xcworkspace/xcshareddata/swiftpm
+git mv <name>.xcworkspace/xcshareddata/swiftpm/Package.resolved <name>.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/
+```
+
+Then build with `-onlyUsePackageVersionsFromResolvedFile`, and `git diff HEAD -M --stat` must show the file as moved and not
+changed. Advise the developer to delete the workspace: who still opens it builds without a lock file.
 
 **`Podfile` and `Podfile.lock` go together.** Either keep both, committed and without a pod in them, or, after
 deintegrate and with the developer's yes, delete both and the folder `Pods`. `surgeon check --ecosystem cocoapods` works in

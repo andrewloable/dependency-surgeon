@@ -65,11 +65,15 @@ this scan: a `Podfile` is another ecosystem, with its own run (`cocoapods.md`).
 
    - Package app: `swift package resolve`. They are then in `.build/checkouts`. When the project builds in another folder
      (`--scratch-path`), pass that folder with `--packages-dir`.
-   - Xcode app. With a workspace, add `-workspace <file> -scheme <scheme>`:
+   - Xcode app. When it also has a `Podfile`, run `pod install --deployment` first: it does not build without `Pods/`.
 
      ```
-     xcodebuild -resolvePackageDependencies -clonedSourcePackagesDirPath <temp>/packages
+     xcodebuild -resolvePackageDependencies -scheme <scheme> -derivedDataPath <temp>/derived -clonedSourcePackagesDirPath <temp>/packages
      ```
+
+     **With a workspace always add `-workspace <file>`**, here and in rung 1. Without it Xcode reads the project
+     alone, ends with 0, and writes a second lock file into the `.xcodeproj`. The first command under "The baseline"
+     lists the schemes.
 
      `--packages-dir` gets `<temp>/packages`, the folder that has `checkouts` in it, not `checkouts` itself.
 5. `Package.resolved` must be there now, and `git status --porcelain` must still print nothing. When `Package.resolved` is new or changed, it did not match the
@@ -95,8 +99,8 @@ this scan: a `Podfile` is another ecosystem, with its own run (`cocoapods.md`).
   Xcode app. The first two commands list the schemes and the destinations; ask which scheme is shipped:
 
   ```
-  xcodebuild -list
-  xcodebuild -scheme <scheme> -showdestinations
+  xcodebuild -list -clonedSourcePackagesDirPath <temp>/packages
+  xcodebuild -scheme <scheme> -showdestinations -derivedDataPath <temp>/derived -clonedSourcePackagesDirPath <temp>/packages
   <xcode> build test > <temp>/build.txt 2>&1; echo $?
   grep -E -e 'Executed [0-9]+ test' -e 'Test run with' <temp>/build.txt
   ```
@@ -311,7 +315,7 @@ the copied code.
 **Xcode app.** See "Changing an Xcode project". Then:
 
 ```
-xcodebuild -resolvePackageDependencies -clonedSourcePackagesDirPath <temp>/packages
+xcodebuild -resolvePackageDependencies -scheme <scheme> -derivedDataPath <temp>/derived -clonedSourcePackagesDirPath <temp>/packages
 <xcode> clean
 <xcode> build test > <temp>/build.txt 2>&1; echo $?
 git grep -niw -e '<name>' -e '<product>' -- '*.pbxproj' '*Package.resolved'
@@ -348,7 +352,8 @@ may be left in the file, and `git diff` must show nothing else.
 **Adding files.** `grep -c PBXFileSystemSynchronizedRootGroup <file>`: when it is not 0, and the folder of the app is one
 of these groups, Xcode takes every file in the folder by itself. That includes the license, which then lies in the app as
 a resource; harmless, and the developer can take it out of the target in Xcode. In a project without such groups each file
-needs an entry: ask the developer to add the folder in Xcode, to the target that uses it.
+needs an entry: ask the developer to add the folder in Xcode, to the target that uses it. When you may edit the project
+and CocoaPods is installed, use the Ruby script in `cocoapods.md`, "Path A", with the folder of the copied code.
 
 ### Path A: vendor the slice (rung 4)
 
